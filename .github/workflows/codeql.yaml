@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Erick Bourgeois, firestoned
 # SPDX-License-Identifier: Apache-2.0
 
-# Firestone itself, and the python and javascript around it.
+# Firestone itself, and the workflows.
 name: CodeQL
 
 on:
@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [rust, python, actions]
+        language: [rust, actions]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

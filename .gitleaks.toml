@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+[extend]
+useDefault = true
+
+# Hashes of what was generated, under names like "openapi" that look like those of keys.
+# On the rule, as a global allowlist with a path skips the file altogether: anything else
+# in it has to be reported still.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "Hashes in the golden files"
+condition = "AND"
+paths = ['''tests/golden/corpus\.jsonl$''']
+regexes = ['''^[0-9a-f]{16}$''']

@@ -33,16 +33,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Zola and Pagefind
+      - name: Install Zola
         uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
-          tool: zola@0.19.1,pagefind@1.1.0
+          tool: zola@0.19.1
 
       - name: Check and build
         run: make docs
 
       - name: Index for the search
-        run: pagefind --site docs/site/public
+        run: make docs-index
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

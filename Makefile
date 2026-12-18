@@ -36,6 +36,7 @@ COVERAGE_DIR := target/coverage
 
 GITLEAKS_VERSION := 8.21.2
 SEMGREP_VERSION := 1.154.0
+PAGEFIND_VERSION := 1.1.0
 PLATFORMS := linux-amd64=x86_64-unknown-linux-musl linux-arm64=aarch64-unknown-linux-musl \
 	macos-amd64=x86_64-apple-darwin macos-arm64=aarch64-apple-darwin \
 	windows-amd64=x86_64-pc-windows-msvc
@@ -44,7 +45,7 @@ PLATFORMS := linux-amd64=x86_64-unknown-linux-musl linux-arm64=aarch64-unknown-l
 .PHONY: help build test lint format coverage golden check \
 	verify-rust verify-python python-lock \
 	cargo-deny cargo-audit cargo-machete gitleaks semgrep security sbom \
-	docs clean \
+	docs docs-index clean \
 	gen-openapi gen-server gen-server-rust gen-client gen-cli gen-streamlit \
 	gen-validations gen-validations-rust
 
@@ -140,6 +141,9 @@ sbom: ## Write and check the SBOM of every platform, in sbom/
 
 docs: ## Check and build the documentation site, with Zola 0.19
 	SKIP_LYCHEE=true docs/site/scripts/test-docs.sh
+
+docs-index: ## Index the built site for its search
+	npx --yes pagefind@$(PAGEFIND_VERSION) --site docs/site/public
 
 clean: ## Remove what was built
 	cargo clean
