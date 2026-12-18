@@ -402,13 +402,11 @@ jobs:
             echo "::warning::HOMEBREW_TAP_TOKEN is not set, so the tap still has the previous version. firestone.rb is with the release files."
           fi
 
-      - name: Checkout the tap
+      - name: Checkout code
         if: steps.token.outputs.found
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: firestoned/homebrew-tap
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          path: tap
+          persist-credentials: false
 
       - name: Download the formula
         if: steps.token.outputs.found
@@ -417,18 +415,8 @@ jobs:
           name: release
           path: dist
 
-      - name: Push the formula
+      - name: Commit the formula
         if: steps.token.outputs.found
-        working-directory: tap
-        run: |
-          mkdir -p Formula
-          cp ../dist/firestone.rb Formula/firestone.rb
-          git add Formula/firestone.rb
-          if git diff --cached --quiet; then
-            echo "The tap is up to date."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --signoff -m "firestone ${GITHUB_REF_NAME#v}"
-          git push
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: scripts/release.sh publish-formula "${GITHUB_REF_NAME}" dist/firestone.rb

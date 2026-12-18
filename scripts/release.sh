@@ -16,10 +16,15 @@
 #
 #   scripts/release.sh formula <version> <checksums.sha256>
 #       Print the Homebrew formula for the tarballs the checksums name.
+#
+#   scripts/release.sh publish-formula <version> <firestone.rb>
+#       Commit the formula to the tap, with the token in GH_TOKEN. GitHub signs commits
+#       that are made through its API like this, so there is no key to keep.
 
 set -euo pipefail
 
 readonly REPOSITORY="https://github.com/firestoned/firestone"
+readonly TAP="firestoned/homebrew-tap"
 readonly CHECKSUMS="checksums.sha256"
 
 usage() {
@@ -117,6 +122,29 @@ end
 FORMULA
 }
 
+publish_formula() {
+    local version="${1#v}" file="$2" path="Formula/firestone.rb" head name email
+    if gh api "repos/${TAP}/contents/${path}" -H "Accept: application/vnd.github.raw" 2>/dev/null \
+        | cmp -s - "${file}"; then
+        echo "The tap is up to date."
+        return 0
+    fi
+    head="$(gh api "repos/${TAP}/commits/main" --jq .sha)"
+    read -r name email < <(gh api user --jq '"\(.login) \(.id)+\(.login)@users.noreply.github.com"')
+    # shellcheck disable=SC2016 # the variables are those of GraphQL
+    jq -n --arg repo "${TAP}" --arg head "${head}" --arg path "${path}" \
+        --arg contents "$(base64 < "${file}" | tr -d '\n')" \
+        --arg headline "firestone ${version}" --arg body "Signed-off-by: ${name} <${email}>" '{
+            query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { url } } }",
+            variables: {input: {
+                branch: {repositoryNameWithOwner: $repo, branchName: "main"},
+                expectedHeadOid: $head,
+                message: {headline: $headline, body: $body},
+                fileChanges: {additions: [{path: $path, contents: $contents}]}
+            }}
+        }' | gh api graphql --input - --jq .data.createCommitOnBranch.commit.url
+}
+
 [ "$#" -ge 1 ] || usage
 command="$1"
 shift
@@ -125,5 +153,6 @@ case "${command}/$#" in
     tarball/3) tarball "$@" ;;
     checksums/1) checksums "$@" ;;
     formula/2) formula "$@" ;;
+    publish-formula/2) publish_formula "$@" ;;
     *) usage ;;
 esac
