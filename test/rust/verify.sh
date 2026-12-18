@@ -142,7 +142,11 @@ if [ -n "${OPENAPI_GEN}" ]; then
 members = ["api", "app"]
 resolver = "2"
 TOML
-    cargo clippy --manifest-path "${SERVER}/Cargo.toml" --all-targets -- -D warnings
+    # Only firestone's half is linted. The other is openapi-generator's, and a new rust
+    # release finding something in it is not a problem firestone can fix. It still has
+    # to compile, as firestone's half depends on it.
+    cargo clippy --manifest-path "${SERVER}/Cargo.toml" -p type_check_server --no-deps \
+        --all-targets -- -D warnings
     cargo test --manifest-path "${SERVER}/Cargo.toml"
 
     # A schema whose operation set differs from the addressbook's exercises other
@@ -225,7 +229,7 @@ YAML
 members = ["api", "app"]
 resolver = "2"
 TOML
-        cargo clippy --manifest-path "${WORKDIR}/shape/Cargo.toml" \
+        cargo clippy --manifest-path "${WORKDIR}/shape/Cargo.toml" -p shape_app --no-deps \
             --all-targets -- -D warnings
         # Not only clippy: a generated test that panics is a generator bug too.
         cargo test --manifest-path "${WORKDIR}/shape/Cargo.toml"
@@ -240,7 +244,7 @@ else
 fi
 
 echo "==> committed example server"
-cargo clippy --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" \
+cargo clippy --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" -p addressbook_server --no-deps \
     --all-targets --all-features -- -D warnings
 cargo test --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml"
 cargo fmt --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" --all --check
