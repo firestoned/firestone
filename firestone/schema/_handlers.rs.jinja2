@@ -30,6 +30,11 @@ pub async fn handle_{{ rsrc["module_name"] }}_command(
             handle_{{ rsrc["module_name"] }}_{{ op["id"] | replace(rsrc["name"] ~ "_", "") }}(ctx, args).await
         },
 {% endfor -%}
+{% for group in rsrc["attr_groups"] -%}
+        {{ rsrc["pascal_name"] }}Commands::{{ group["name"] | pascal }}(cmd) => {
+            handle_{{ rsrc["module_name"] }}_{{ group["name"] }}_command(ctx, cmd).await
+        },
+{% endfor -%}
     }
 }
 
@@ -275,3 +280,6 @@ pub async fn handle_{{ rsrc["module_name"] }}_{{ op["id"] | replace(rsrc["name"]
 }
 
 {% endfor -%}
+{% if rsrc["attr_groups"] -%}
+{% include "_attr_groups.rs.jinja2" %}
+{% endif -%}

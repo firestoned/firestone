@@ -142,7 +142,11 @@ if [ -n "${OPENAPI_GEN}" ]; then
 members = ["api", "app"]
 resolver = "2"
 TOML
-    cargo clippy --manifest-path "${SERVER}/Cargo.toml" --all-targets -- -D warnings
+    # Only firestone's half is linted. The other is openapi-generator's, and a new rust
+    # release finding something in it is not a problem firestone can fix. It still has
+    # to compile, as firestone's half depends on it.
+    cargo clippy --manifest-path "${SERVER}/Cargo.toml" -p type_check_server --no-deps \
+        --all-targets -- -D warnings
     cargo test --manifest-path "${SERVER}/Cargo.toml"
 
     # A schema whose operation set differs from the addressbook's exercises other
@@ -166,7 +170,9 @@ TOML
   instance: [get]" \
                  "instance: [get, delete]" \
                  "instance: [head]" \
-                 "instance_attrs: [get, put, delete]"; do
+                 "instance_attrs: [get, put, delete]" \
+                 "resource: [get]
+  instance: [get, delete] # with values"; do
         # Printed so a failure in CI names the shape that produced it.
         echo "    shape: methods.${shape}" | tr '\n' ' '
         echo
@@ -189,6 +195,24 @@ schema:
       name:
         type: string
 YAML
+        # The routes for a single value of an attribute must not be wired to the
+        # backend calls of the resource it belongs to.
+        if [[ "${shape}" == *"# with values" ]]; then
+            cat >> "${WORKDIR}/shape.yaml" <<'YAML'
+      tags:
+        type: array
+        items:
+          type: string
+        schema:
+          extends_attribute: true
+          key:
+            name: tag
+          methods:
+            instance: [get, head, put, delete]
+          items:
+            type: string
+YAML
+        fi
         rm -rf "${WORKDIR}/shape"
         mkdir -p "${WORKDIR}/shape"
         "${FIRESTONE}" generate --title S --description S --version 1.0 \
@@ -205,7 +229,7 @@ YAML
 members = ["api", "app"]
 resolver = "2"
 TOML
-        cargo clippy --manifest-path "${WORKDIR}/shape/Cargo.toml" \
+        cargo clippy --manifest-path "${WORKDIR}/shape/Cargo.toml" -p shape_app --no-deps \
             --all-targets -- -D warnings
         # Not only clippy: a generated test that panics is a generator bug too.
         cargo test --manifest-path "${WORKDIR}/shape/Cargo.toml"
@@ -220,7 +244,7 @@ else
 fi
 
 echo "==> committed example server"
-cargo clippy --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" \
+cargo clippy --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" -p addressbook_server --no-deps \
     --all-targets --all-features -- -D warnings
 cargo test --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml"
 cargo fmt --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" --all --check

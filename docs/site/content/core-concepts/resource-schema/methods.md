@@ -146,6 +146,54 @@ Applied to attribute endpoints like `/books/{book_id}/title`. These are only gen
 | `delete`| Clear attribute | Remove the book's title |
 | `head` | Check attribute | See if the book has a title |
 
+An empty list means no methods at that level. For `resource`, that is different from leaving it out, which generates all of them.
+
+## Adding and Removing Single Values
+
+Say a book has a list of tags. With `instance_attrs`, the only way to add a tag is to `PUT` the whole list, which loses a tag someone else added in the meantime. To get a route for each value as well, put a `schema` block with `extends_attribute: true` on the attribute:
+
+```yaml
+items:
+  type: object
+  properties:
+    tags:
+      type: array
+      description: The tags on this book
+      items:
+        type: string
+      schema:
+        extends_attribute: true
+        key:
+          name: tag
+          description: A single tag
+          schema:
+            type: string
+        methods:
+          instance: [get, put, delete]
+        query_params:
+          - name: dry_run
+            description: Only say what would happen
+            schema:
+              type: boolean
+            methods: [delete]
+        items:
+          type: string
+```
+
+**Generated Endpoints**, on top of what you already had:
+- `GET /books/{book_id}/tags/{tag}` (Is this tag there?)
+- `PUT /books/{book_id}/tags/{tag}` (Add it)
+- `DELETE /books/{book_id}/tags/{tag}` (Remove it)
+
+Nothing else changes: `tags` is still an array of strings, and `/books/{book_id}/tags` keeps its own methods and parameters. Without the flag, a `schema` block embeds another resource, which takes over both.
+
+- **`methods.instance`** is required, and takes `get`, `head`, `put` and `delete`.
+- **`items`** is what the routes return. An object becomes a component of its own, `book_tags_item` here.
+- **`PUT`** has a request body only if `items` is an object with properties besides the key. Otherwise the path already says it all.
+- **`security`** applies if the resource secures the method for either `instance` or `instance_attrs`.
+
+Both [CLI generators](../../../generation-guides/cli/generating) add the matching commands: `books tags add`, `books tags remove` and `books tags get`. The generated Rust server leaves the handlers for you to implement, and AsyncAPI and Streamlit ignore the block.
+
 ---
 ## Next Steps
 

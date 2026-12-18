@@ -131,7 +131,7 @@ def _action(shape: str, method: str, body: str, success: dict) -> str:
     operations firestone claims to implement cannot drift from the set it actually
     writes a body for.
     """
-    if not success:
+    if not success or shape == "embedded":
         return None
     if method == "head":
         return "head"
@@ -208,6 +208,11 @@ def _shape(path: str) -> dict:
 
     if not keys:
         return {"kind": "collection", "attr": None}
+    if len(keys) > 1:
+        # The resource is named by the first key, not the last, so none of the backend
+        # calls apply: a remove would delete a resource that happens to have the inner
+        # key as its own.
+        return {"kind": "embedded", "attr": None}
     if trailing.startswith("{"):
         return {"kind": "instance", "attr": None}
 
@@ -224,7 +229,14 @@ def _returnable_key(spec: dict, ops: list) -> str:
     resource that wants its key in responses declares it as a property, as the
     addressbook example does.
     """
-    key = next((op["key"] for op in sorted(ops, key=lambda o: o["name"]) if op["key"]), None)
+    key = next(
+        (
+            op["key"]
+            for op in sorted(ops, key=lambda o: o["name"])
+            if op["key"] and op["shape"] != "embedded"
+        ),
+        None,
+    )
     if not key:
         return None
 

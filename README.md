@@ -256,7 +256,9 @@ You can provide a list of default query parameters that will be added to generat
 
 #### `methods`
 
-Map of `resource`, `instance`, and `instance_attrs` to the HTTP verbs you want generated. Omit a method to skip emitting that operation.
+Map of `resource`, `instance`, and `instance_attrs` to the HTTP verbs you want generated. Omit a method to skip emitting that operation. An empty list emits none, while leaving out `resource` altogether emits all of them.
+
+To also add and remove the individual values of an attribute, e.g. `PUT /books/{book_id}/tags/{tag}`, put a `schema` block with `extends_attribute: true` on it. See [the docs](docs/site/content/core-concepts/resource-schema/methods.md#adding-and-removing-single-values).
 
 #### `descriptions`
 

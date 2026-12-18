@@ -1,0 +1,56 @@
+{#- The commands for the individual values of an attribute, nested under the resource #}
+{%- for group in rsrc["attr_groups"] %}
+{%- set group_func = rsrc["name"] ~ "_" ~ group["name"] ~ "_commands" %}
+
+
+@{{ rsrc["name"] }}.group("{{ group["command"] }}")
+def {{ group_func }}():
+    """Commands for a single value of {{ group["name"] }}."""
+{%- for op in group["operations"] %}
+{%- set params = op["path_attrs"] + op["query_attrs"] + op["body_attrs"] %}
+
+
+@{{ group_func }}.command("{{ op["name"] }}")
+{%- for attr in op["path_attrs"] %}
+@click.argument("{{ attr["name"].replace("-", "_") }}", type={{ attr["type"] }})
+{%- endfor %}
+{%- for attr in op["query_attrs"] + op["body_attrs"] %}
+{%- set flag = attr["name"].replace("_", "-") %}
+{%- if attr["type"] == "bool" %}
+@click.option("--{{ flag }}/--no-{{ flag }}", help={{ (attr["description"] or "") | tojson }}, default={{ attr.get("default") }}, required={{ attr["required"] }})
+{%- else %}
+@click.option("--{{ flag }}", help={{ (attr["description"] or "") | tojson }}, type={{ attr["type"] }}, default={{ attr["default"] | tojson if "default" in attr else None }}, required={{ attr["required"] }})
+{%- endif %}
+{%- endfor %}
+@click.pass_obj
+@firestone_utils.click_coro
+@api_exc
+async def {{ op["id"] }}(ctx_obj{% for attr in params %}, {{ attr["name"].replace("-", "_") }}{% endfor %}):
+    """{{ op["description"] }}"""
+    api_obj = ctx_obj["api_obj"]
+    params = {
+{%- for attr in op["path_attrs"] + op["query_attrs"] %}
+        "{{ attr["name"] }}": {{ attr["name"].replace("-", "_") }},
+{%- endfor %}
+    }
+{%- if op["body_model"] %}
+    body = {
+{%- if op["body_key"] %}
+        "{{ op["body_key"] }}": {{ op["body_key"].replace("-", "_") }},
+{%- endif %}
+{%- for attr in op["body_attrs"] %}
+        "{{ attr["name"] }}": {{ attr["name"].replace("-", "_") }},
+{%- endfor %}
+    }
+    params["{{ op["body_model"] }}"] = {{ op["body_model"] }}_model.{{ op["body_model"] | pascal }}(**body)
+{%- endif %}
+    resp = await api_obj.{{ op["id"] }}(**params)
+    _LOGGER.debug(f"resp: {resp}")
+
+    if resp is None:
+        click.echo("No data returned")
+        return
+
+    click.echo(json.dumps(resp.to_dict() if hasattr(resp, "to_dict") else resp))
+{%- endfor %}
+{%- endfor %}

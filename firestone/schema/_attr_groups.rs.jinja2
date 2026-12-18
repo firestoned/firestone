@@ -1,0 +1,111 @@
+{#- The commands for the individual values of an attribute, nested under the resource #}
+{%- for group in rsrc["attr_groups"] %}
+{%- set group_pascal = rsrc["pascal_name"] ~ (group["name"] | pascal) %}
+{%- set group_fn = "handle_" ~ rsrc["module_name"] ~ "_" ~ group["name"] %}
+
+/// Commands for a single value of {{ group["name"] }}
+#[derive(Subcommand, Debug)]
+pub enum {{ group_pascal }}Commands {
+{%- for op in group["operations"] %}
+    /// {{ op["description"] }}
+    {{ op["name"] | pascal }}({{ group_pascal }}{{ op["name"] | pascal }}Args),
+{%- endfor %}
+}
+{%- for op in group["operations"] %}
+
+#[derive(Parser, Debug)]
+pub struct {{ group_pascal }}{{ op["name"] | pascal }}Args {
+{%- for attr in op["path_attrs"] %}
+    pub {{ attr["rust_name"] }}: {{ attr["type"] }},
+{%- endfor %}
+{%- for attr in op["query_attrs"] + op["body_attrs"] %}
+{%- if attr["description"] %}
+    /// {{ attr["description"] }}
+{%- endif %}
+{#- An optional boolean can be left out, so that it is not sent at all #}
+{%- set type = "String" if attr["is_enum"] else attr["type"] %}
+{%- set default = attr.get("default") %}
+    #[arg(
+        long = "{{ attr["name"].replace("_", "-") }}",
+{%- if attr["is_enum"] %}
+        value_parser = {{ attr["enum_values"] | tojson }},
+{%- endif %}
+{%- if type == "bool" %}
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "true",
+        action = clap::ArgAction::Set,
+{%- endif %}
+{%- if default is not none %}
+        default_value = {{ (default | string | lower if type == "bool" else default | string) | tojson }},
+{%- endif %}
+    )]
+    pub {{ attr["rust_name"] }}: {% if attr["required"] or type.startswith("Vec<") %}{{ type }}{% else %}Option<{{ type }}>{% endif %},
+{%- endfor %}
+}
+{%- endfor %}
+
+pub async fn {{ group_fn }}_command(
+    ctx: &ApiContext,
+    cmd: &{{ group_pascal }}Commands,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match cmd {
+{%- for op in group["operations"] %}
+        {{ group_pascal }}Commands::{{ op["name"] | pascal }}(args) => {{ group_fn }}_{{ op["name"] }}(ctx, args).await,
+{%- endfor %}
+    }
+}
+{%- for op in group["operations"] %}
+
+pub async fn {{ group_fn }}_{{ op["name"] }}(
+    ctx: &ApiContext,
+    args: &{{ group_pascal }}{{ op["name"] | pascal }}Args,
+) -> Result<(), Box<dyn std::error::Error>> {
+    {{ init_config(rsrc["client_pkg"]) }}
+{%- if op["body_model"] %}
+    let mut body = serde_json::Map::new();
+{%- if op["body_key"] %}
+    body.insert("{{ op["body_key"] }}".into(), serde_json::json!(args.{{ op["body_rust_key"] }}));
+{%- endif %}
+{%- for attr in op["body_attrs"] %}
+{%- set json = attr["type"] == "String" and attr["schema"].get("type") in ["object", "array"] %}
+{%- if attr["required"] %}
+    body.insert("{{ attr["name"] }}".into(), {% if json %}serde_json::from_str(&args.{{ attr["rust_name"] }})?{% else %}serde_json::json!(args.{{ attr["rust_name"] }}){% endif %});
+{%- elif attr["type"].startswith("Vec<") %}
+    if !args.{{ attr["rust_name"] }}.is_empty() {
+        body.insert("{{ attr["name"] }}".into(), serde_json::json!(args.{{ attr["rust_name"] }}));
+    }
+{%- else %}
+    if let Some(value) = &args.{{ attr["rust_name"] }} {
+        body.insert("{{ attr["name"] }}".into(), {% if json %}serde_json::from_str(value)?{% else %}serde_json::json!(value){% endif %});
+    }
+{%- endif %}
+{%- endfor %}
+    let req_body: {{ rsrc["client_pkg"] }}::models::{{ op["body_model"] | pascal }} =
+        serde_json::from_value(serde_json::Value::Object(body))?;
+{%- endif %}
+    let result = {{ rsrc["client_pkg"] }}::apis::{{ rsrc["name"] }}_api::{{ op["id"] }}(
+        &config,
+{%- for attr in op["client_args"] %}
+        {{ attr }},
+{%- endfor %}
+    )
+    .await;
+{%- if op["is_delete"] %}
+    let resp = match result {
+        Ok(resp) => resp,
+        // A DELETE may answer with nothing at all, which is not a failure
+        Err({{ rsrc["client_pkg"] }}::apis::Error::Serde(_)) => {
+            println!("{}", r#"{"status": "deleted"}"#);
+            return Ok(());
+        }
+        Err(e) => return Err(Box::new(e)),
+    };
+{%- else %}
+    let resp = result?;
+{%- endif %}
+    println!("{}", serde_json::to_string_pretty(&resp)?);
+    Ok(())
+}
+{%- endfor %}
+{%- endfor %}

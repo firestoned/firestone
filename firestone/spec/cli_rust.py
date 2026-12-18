@@ -10,6 +10,7 @@ import os
 import jinja2
 
 from firestone.spec import _base as spec_base
+from firestone.spec import attr_routes as spec_attr_routes
 from firestone.spec import openapi as spec_openapi
 
 # Map OpenAPI types to Rust types
@@ -489,7 +490,7 @@ def get_instance_ops(
     ops = []
     top_level = False
     for method in spec_openapi.RSRC_INST_HTTP_METHODS:
-        if methods and method not in methods:
+        if methods is not None and method not in methods:
             _LOGGER.info(
                 f"Skipping the definition of {method} in resource instance generation, "
                 "as it is not in the defined methods requested"
@@ -566,7 +567,7 @@ def get_resource_ops(
 
     top_level = True
     for method in spec_openapi.RSRC_HTTP_METHODS:
-        if methods and method not in methods:
+        if methods is not None and method not in methods:
             _LOGGER.info(
                 f"Skipping the definition of {method} in resource generation, "
                 "as it is not in the defined methods requested"
@@ -660,7 +661,7 @@ def get_ops(
         rsrc_name,
         schema,
         baseurl,
-        methods=methods.get("resource", {}),
+        methods=methods.get("resource"),
         descs=descs.get("resource", {}),
         keys=keys,
         default_query_params=default_query_params,
@@ -674,12 +675,49 @@ def get_ops(
         rsrc_name,
         schema,
         instance_baseurl,
-        methods=methods.get("instance", {}),
+        methods=methods.get("instance"),
         descs=descs.get("instance", {}),
         keys=keys,
     )
 
     return ops
+
+
+def _client_arg(attr: dict) -> str:
+    """Get the rust expression passing a path or query argument to the client crate."""
+    name = f"args.{attr['rust_name']}"
+    optional = not attr["required"]
+    rust_type = "String" if attr["is_enum"] else attr["type"]
+
+    if attr["in"] == "path":
+        return f"&{name}"
+    if rust_type == "String":
+        return f"{name}.as_deref()" if optional else f"&{name}"
+    if rust_type == "Vec<String>":
+        return f"Some({name}.clone())" if optional else f"{name}.clone()"
+    if rust_type == "i64" and attr["schema"].get("format") != "int64":
+        return f"{name}.map(|value| value as i32)" if optional else f"{name} as i32"
+
+    return name
+
+
+def get_attr_groups(rsrc: dict, comp_name: str, baseurl: str, keys: list) -> list:
+    """Get the nested command groups for the individual values of an attribute."""
+    groups = spec_attr_routes.cli_groups(
+        comp_name, rsrc["schema"], baseurl, keys, spec_openapi.get_params, params_to_attrs
+    )
+    for group in groups:
+        for op in group["operations"]:
+            # The client crate takes the body first, then what is required, then the rest,
+            # each in the order of the document: the same options the other commands need
+            # openapi-generator to be given.
+            params = op["query_attrs"] + op["path_attrs"]
+            op["client_args"] = ["req_body"] if op["body_model"] else []
+            op["client_args"] += [_client_arg(attr) for attr in params if attr["required"]]
+            op["client_args"] += [_client_arg(attr) for attr in params if not attr["required"]]
+            op["body_rust_key"] = _to_snake_case(op["body_key"]) if op["body_key"] else None
+
+    return groups
 
 
 # pylint: disable=too-many-locals,too-many-arguments
@@ -711,7 +749,7 @@ def generate(
         seen_module_names[module_name] = rsrc_name
 
     rsrcs = []
-    for rsrc in rsrc_data:
+    for rsrc in spec_attr_routes.lift(rsrc_data, keep=True):
         rsrc_name = rsrc["kind"]
 
         # Per-resource client crate, falling back to the global value.
@@ -816,6 +854,12 @@ def generate(
                 "comp_name_pascal": comp_name_pascal,
                 "client_pkg": rsrc_client_pkg,
                 "operations": processed_ops,
+                "attr_groups": get_attr_groups(
+                    rsrc,
+                    comp_name,
+                    f"{baseurl}/{{{rsrc['schema']['key']['name']}}}",
+                    keys,
+                ),
             }
         )
 
