@@ -11,7 +11,7 @@ description = "Your first steps with Firestone: Installation, Quick Start, and A
 Welcome to `firestone`! This section gets you up and running quickly.
 
 ### 1. [Installation](./installation)
-How to install `firestone` via Poetry or pip.
+How to install `firestone` with Homebrew, or as a download.
 
 ### 2. [Quick Start](./quickstart)
 Generate your first API spec and CLI in 5 minutes.
@@ -29,4 +29,4 @@ The philosophy behind the tool.
 What exactly does Firestone create for you?
 
 ### 7. [Components](./components)
-Understanding the difference between the CLI and the Library.
+What `firestone` is, and what `firestone-lib` is for.

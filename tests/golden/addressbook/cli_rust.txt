@@ -1,0 +1,900 @@
+==> stdout <==
+use clap::{Parser, Subcommand};
+use serde_json;
+
+#[derive(clap::ValueEnum, Clone, Debug)]
+enum AddrtypeEnum {
+Work,
+Home,
+}
+/// Shared connection parameters forwarded to every resource handler.
+pub struct ApiContext {
+    pub base_url: Option<String>,
+    pub api_key: Option<String>,
+}
+
+pub async fn handle_addressbook_command(
+    ctx: &ApiContext,
+    cmd: &AddressbookCommands,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match cmd {
+AddressbookCommands::Create(args) => {
+            handle_addressbook_post(ctx, args).await
+        },
+AddressbookCommands::List(args) => {
+            handle_addressbook_get(ctx, args).await
+        },
+AddressbookCommands::Delete(args) => {
+            handle_addressbook_address_key_delete(ctx, args).await
+        },
+AddressbookCommands::Get(args) => {
+            handle_addressbook_address_key_get(ctx, args).await
+        },
+AddressbookCommands::Update(args) => {
+            handle_addressbook_address_key_put(ctx, args).await
+        },
+}
+}
+
+pub async fn handle_addressbook_post(
+    ctx: &ApiContext,
+    args: &CreateArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build request body for create operation
+    let req_body = my_client::models::CreateAddressbook {
+        address_key: args.address_key.as_ref().map(|s| Some(serde_json::Value::String(s.clone()))),
+        addrtype: match args.addrtype {
+            AddrtypeEnum::Work => my_client::models::create_addressbook::Addrtype::Work,
+            AddrtypeEnum::Home => my_client::models::create_addressbook::Addrtype::Home,
+            },
+        city: args.city.clone(),
+        country: args.country.clone(),
+        is_valid: args.is_valid,
+        people: args.people.clone(),
+        person: args.person.as_ref().and_then(|s| serde_json::from_str::<my_client::models::Person>(s).ok()).map(|p| Box::new(p)),
+        state: args.state.clone(),
+        street: args.street.clone(),
+        };
+    // Build query parameters for create operation
+    let limit_param = args.limit.map(|v| v as i32);
+    let offset_param = args.offset.map(|v| v as i32);
+    let resp = my_client::apis::addressbook_api::addressbook_post(&config, req_body, limit_param, offset_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+pub async fn handle_addressbook_get(
+    ctx: &ApiContext,
+    args: &ListArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters - openapi-generator functions take individual Option parameters
+    let city_param = args.city.as_ref().map(|s| s.as_str());
+    let limit_param = args.limit.map(|v| v as i32);
+    let offset_param = args.offset.map(|v| v as i32);
+    let resp = my_client::apis::addressbook_api::addressbook_get(&config, city_param, limit_param, offset_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+pub async fn handle_addressbook_address_key_delete(
+    ctx: &ApiContext,
+    args: &DeleteArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters for instance operations
+    // DELETE operations may return empty responses (204 No Content)
+    let resp_result = my_client::apis::addressbook_api::addressbook_address_key_delete(&config, &args.address_key).await;
+    match resp_result {
+        Ok(data) => {
+            let json_output = serde_json::to_string_pretty(&data)?;
+            println!("{}", json_output);
+        },
+        Err(my_client::apis::Error::Serde(e)) => {
+            let error_msg = e.to_string();
+            if error_msg.contains("content type") || error_msg.contains("application/octet-stream") || error_msg.contains("cannot be converted") {
+                println!("{}", r#"{"status": "deleted"}"#);
+            } else {
+                return Err(Box::new(e));
+            }
+        },
+        Err(e) => return Err(Box::new(e)),
+    }
+    Ok(())
+}
+
+pub async fn handle_addressbook_address_key_get(
+    ctx: &ApiContext,
+    args: &GetArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters for instance operations
+    let city_param = args.city.as_ref().map(|s| s.as_str());
+    let resp = my_client::apis::addressbook_api::addressbook_address_key_get(&config, &args.address_key, city_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+pub async fn handle_addressbook_address_key_put(
+    ctx: &ApiContext,
+    args: &UpdateArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build request body for update operation
+    let req_body = my_client::models::UpdateAddressbook {
+        address_key: None,
+        addrtype: args.addrtype.as_ref().map(|e| match e {
+            AddrtypeEnum::Work => my_client::models::update_addressbook::Addrtype::Work,
+            AddrtypeEnum::Home => my_client::models::update_addressbook::Addrtype::Home,
+            }),
+        city: args.city.clone(),
+        country: args.country.clone(),
+        is_valid: args.is_valid,
+        people: args.people.clone(),
+        person: args.person.as_ref().and_then(|s| serde_json::from_str::<my_client::models::Person>(s).ok()).map(|p| Box::new(p)),
+        state: args.state.clone(),
+        street: args.street.clone(),
+        };
+
+    let resp = my_client::apis::addressbook_api::addressbook_address_key_put(&config, req_body, &args.address_key).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+
+pub async fn handle_persons_command(
+    ctx: &ApiContext,
+    cmd: &PersonsCommands,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match cmd {
+PersonsCommands::Create(args) => {
+            handle_persons_post(ctx, args).await
+        },
+PersonsCommands::List(args) => {
+            handle_persons_get(ctx, args).await
+        },
+PersonsCommands::Delete(args) => {
+            handle_persons_uuid_delete(ctx, args).await
+        },
+PersonsCommands::Get(args) => {
+            handle_persons_uuid_get(ctx, args).await
+        },
+PersonsCommands::Update(args) => {
+            handle_persons_uuid_put(ctx, args).await
+        },
+}
+}
+
+pub async fn handle_persons_post(
+    ctx: &ApiContext,
+    args: &CreateArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build request body for create operation
+    let req_body = my_client::models::CreatePerson {
+        age: args.age.map(|v| v as i32),
+        first_name: args.first_name.clone(),
+        hobbies: args.hobbies.clone(),
+        last_name: args.last_name.clone(),
+        timezone: Some(args.timezone.clone()),
+        uuid: args.uuid.as_ref().map(|s| Some(serde_json::Value::String(s.clone()))),
+        };
+    // Build query parameters for create operation
+    let limit_param = args.limit.map(|v| v as i32);
+    let offset_param = args.offset.map(|v| v as i32);
+    let resp = my_client::apis::persons_api::persons_post(&config, req_body, limit_param, offset_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+pub async fn handle_persons_get(
+    ctx: &ApiContext,
+    args: &ListArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters - openapi-generator functions take individual Option parameters
+    let last_name_param = args.last_name.as_ref().map(|s| s.as_str());
+    let limit_param = args.limit.map(|v| v as i32);
+    let offset_param = args.offset.map(|v| v as i32);
+    let resp = my_client::apis::persons_api::persons_get(&config, last_name_param, limit_param, offset_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+pub async fn handle_persons_uuid_delete(
+    ctx: &ApiContext,
+    args: &DeleteArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters for instance operations
+    // DELETE operations may return empty responses (204 No Content)
+    let resp_result = my_client::apis::persons_api::persons_uuid_delete(&config, &args.uuid).await;
+    match resp_result {
+        Ok(data) => {
+            let json_output = serde_json::to_string_pretty(&data)?;
+            println!("{}", json_output);
+        },
+        Err(my_client::apis::Error::Serde(e)) => {
+            let error_msg = e.to_string();
+            if error_msg.contains("content type") || error_msg.contains("application/octet-stream") || error_msg.contains("cannot be converted") {
+                println!("{}", r#"{"status": "deleted"}"#);
+            } else {
+                return Err(Box::new(e));
+            }
+        },
+        Err(e) => return Err(Box::new(e)),
+    }
+    Ok(())
+}
+
+pub async fn handle_persons_uuid_get(
+    ctx: &ApiContext,
+    args: &GetArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters for instance operations
+    let last_name_param = args.last_name.as_ref().map(|s| s.as_str());
+    let resp = my_client::apis::persons_api::persons_uuid_get(&config, &args.uuid, last_name_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+pub async fn handle_persons_uuid_put(
+    ctx: &ApiContext,
+    args: &UpdateArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build request body for update operation
+    let req_body = my_client::models::UpdatePerson {
+        age: args.age.map(|v| v as i32),
+        first_name: args.first_name.clone(),
+        hobbies: args.hobbies.clone(),
+        last_name: args.last_name.clone(),
+        timezone: args.timezone.clone(),
+        uuid: None,
+        };
+
+    let resp = my_client::apis::persons_api::persons_uuid_put(&config, req_body, &args.uuid).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+
+pub async fn handle_postal_codes_command(
+    ctx: &ApiContext,
+    cmd: &PostalCodesCommands,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match cmd {
+PostalCodesCommands::Create(args) => {
+            handle_postal_codes_post(ctx, args).await
+        },
+PostalCodesCommands::List(args) => {
+            handle_postal_codes_get(ctx, args).await
+        },
+PostalCodesCommands::Delete(args) => {
+            handle_postal_codes_uuid_delete(ctx, args).await
+        },
+PostalCodesCommands::Get(args) => {
+            handle_postal_codes_uuid_get(ctx, args).await
+        },
+}
+}
+
+pub async fn handle_postal_codes_post(
+    ctx: &ApiContext,
+    args: &CreateArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build request body for create operation
+    let req_body = my_client::models::CreatePostalCode {
+        name: args.name.clone(),
+        uuid: args.uuid.as_ref().map(|s| Some(serde_json::Value::String(s.clone()))),
+        };
+    // Build query parameters for create operation
+    let limit_param = args.limit.map(|v| v as i32);
+    let offset_param = args.offset.map(|v| v as i32);
+    let resp = my_client::apis::postal_codes_api::postal_codes_post(&config, req_body, limit_param, offset_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+pub async fn handle_postal_codes_get(
+    ctx: &ApiContext,
+    args: &ListArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters - openapi-generator functions take individual Option parameters
+    let name_param = args.name.as_ref().map(|s| s.as_str());
+    let limit_param = args.limit.map(|v| v as i32);
+    let offset_param = args.offset.map(|v| v as i32);
+    let resp = my_client::apis::postal_codes_api::postal_codes_get(&config, name_param, limit_param, offset_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+pub async fn handle_postal_codes_uuid_delete(
+    ctx: &ApiContext,
+    args: &DeleteArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters for instance operations
+    // DELETE operations may return empty responses (204 No Content)
+    let resp_result = my_client::apis::postal_codes_api::postal_codes_uuid_delete(&config, &args.uuid).await;
+    match resp_result {
+        Ok(data) => {
+            let json_output = serde_json::to_string_pretty(&data)?;
+            println!("{}", json_output);
+        },
+        Err(my_client::apis::Error::Serde(e)) => {
+            let error_msg = e.to_string();
+            if error_msg.contains("content type") || error_msg.contains("application/octet-stream") || error_msg.contains("cannot be converted") {
+                println!("{}", r#"{"status": "deleted"}"#);
+            } else {
+                return Err(Box::new(e));
+            }
+        },
+        Err(e) => return Err(Box::new(e)),
+    }
+    Ok(())
+}
+
+pub async fn handle_postal_codes_uuid_get(
+    ctx: &ApiContext,
+    args: &GetArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = my_client::apis::configuration::Configuration::default();
+    if let Some(ref url) = ctx.base_url {
+        config.base_path = url.clone();
+    }
+    if let Some(ref key) = ctx.api_key {
+        // A 'bearer' scheme and an 'apiKey' scheme are read from different fields by
+        // the generated client, and which one a resource declares is up to its
+        // schema, so both are set rather than guessing.
+        config.bearer_access_token = Some(key.clone());
+        config.api_key = Some(my_client::apis::configuration::ApiKey {
+            prefix: None,
+            key: key.clone(),
+        });
+    }
+    // Build query parameters for instance operations
+    let name_param = args.name.as_ref().map(|s| s.as_str());
+    let resp = my_client::apis::postal_codes_api::postal_codes_uuid_get(&config, &args.uuid, name_param).await?;
+    let json_output = serde_json::to_string_pretty(&resp)?;
+    println!("{}", json_output);
+    Ok(())
+}
+
+
+#[derive(Parser, Debug)]
+#[command(name = "my.pkg")]
+#[command(version = "1.0")]
+#[command(about = "A "title" {x}", long_about = "It's a <description>")]
+struct Cli {
+    /// Turn on debugging
+    #[arg(long)]
+    debug: bool,
+
+    /// The API key to authorize against API
+    #[arg(long, env = "API_KEY")]
+    api_key: Option<String>,
+
+    /// The API url, e.g. https://localhost
+    #[arg(long, env = "API_URL")]
+    api_url: Option<String>,
+
+    /// Path to the client cert for mutual TLS
+    #[arg(long, env = "CLIENT_CERT")]
+    client_cert: Option<String>,
+
+    /// Path to the client key for mutual TLS
+    #[arg(long, env = "CLIENT_KEY")]
+    client_key: Option<String>,
+
+    /// Trust the proxy env vars
+    #[arg(long)]
+    trust_proxy: bool,
+
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand, Debug)]
+enum Commands {
+/// High level command for addressbook
+    #[command(subcommand)]
+    ADDRESSBOOK(AddressbookCommands),
+/// High level command for persons
+    #[command(subcommand)]
+    PERSONS(PersonsCommands),
+/// High level command for postal_codes
+    #[command(subcommand)]
+    POSTAL_CODES(PostalCodesCommands),
+}
+
+#[derive(Subcommand, Debug)]
+enum AddressbookCommands {
+    /// Create a new address in this addressbook, a new address key will be created.
+    Create(CreateArgs),
+    /// List all addresses in this addressbook.
+    List(ListArgs),
+    /// Delete an address from this addressbook.
+    Delete(DeleteArgs),
+    /// Get a specific address from this addressbook.
+    Get(GetArgs),
+    /// Update an existing address in this addressbook, with the given address key.
+    Update(UpdateArgs),
+    }
+
+#[derive(Parser, Debug)]
+struct CreateArgs {
+/// A unique identifier for an addressbook entry.
+    #[arg(long)]
+    pub address_key: Option<String>,
+    /// The address type, e.g. work or home
+    #[arg(long, value_enum)]
+    pub addrtype: AddrtypeEnum,
+    /// The city of this address
+    #[arg(long)]
+    pub city: String,
+    /// The country of this address
+    #[arg(long)]
+    pub country: String,
+    /// Address is valid or not
+    #[arg(long, action = clap::ArgAction::SetTrue)]
+    pub is_valid: Option<bool>,
+    /// Limit the number of responses back
+    #[arg(long)]
+    pub limit: Option<i64>,
+    /// The offset to start returning resources
+    #[arg(long)]
+    pub offset: Option<i64>,
+    /// A list of people's names living there
+    #[arg(long)]
+    pub people: Option<Vec<String>>,
+    /// This is a person object that lives at this address.
+    #[arg(long)]
+    pub person: Option<String>,
+    /// The state of this address
+    #[arg(long)]
+    pub state: String,
+    /// The street and civic number of this address
+    #[arg(long)]
+    pub street: String,
+    }
+
+#[derive(Parser, Debug)]
+struct ListArgs {
+/// Filter by city name
+    #[arg(long)]
+    pub city: Option<String>,
+    /// Limit the number of responses back
+    #[arg(long)]
+    pub limit: Option<i64>,
+    /// The offset to start returning resources
+    #[arg(long)]
+    pub offset: Option<i64>,
+    }
+
+#[derive(Parser, Debug)]
+struct DeleteArgs {
+/// 
+    pub address_key: String,
+    }
+
+#[derive(Parser, Debug)]
+struct GetArgs {
+/// 
+    pub address_key: String,
+    /// Filter by city name
+    #[arg(long)]
+    pub city: Option<String>,
+    }
+
+#[derive(Parser, Debug)]
+struct UpdateArgs {
+/// A unique identifier for an addressbook entry.
+    pub address_key: String,
+    /// The address type, e.g. work or home
+    #[arg(long, value_enum)]
+    pub addrtype: Option<AddrtypeEnum>,
+    /// The city of this address
+    #[arg(long)]
+    pub city: Option<String>,
+    /// The country of this address
+    #[arg(long)]
+    pub country: Option<String>,
+    /// Address is valid or not
+    #[arg(long, action = clap::ArgAction::SetTrue)]
+    pub is_valid: Option<bool>,
+    /// A list of people's names living there
+    #[arg(long)]
+    pub people: Option<Vec<String>>,
+    /// This is a person object that lives at this address.
+    #[arg(long)]
+    pub person: Option<String>,
+    /// The state of this address
+    #[arg(long)]
+    pub state: Option<String>,
+    /// The street and civic number of this address
+    #[arg(long)]
+    pub street: Option<String>,
+    }
+
+#[derive(Subcommand, Debug)]
+enum PersonsCommands {
+    /// Create a new person in this collection, a new UUID key will be created
+    Create(CreateArgs),
+    /// List all persons in this collection
+    List(ListArgs),
+    /// Delete operation for persons
+    Delete(DeleteArgs),
+    /// Get a specific person from this collection
+    Get(GetArgs),
+    /// Put a new person in this collection, with the given UUId key
+    Update(UpdateArgs),
+    }
+
+#[derive(Parser, Debug)]
+struct CreateArgs {
+/// The person's age
+    #[arg(long)]
+    pub age: Option<i64>,
+    /// The person's first name
+    #[arg(long)]
+    pub first_name: Option<String>,
+    /// The person's hobbies
+    #[arg(long)]
+    pub hobbies: Option<Vec<String>>,
+    /// The person's last name
+    #[arg(long)]
+    pub last_name: Option<String>,
+    /// Limit the number of responses back
+    #[arg(long)]
+    pub limit: Option<i64>,
+    /// The offset to start returning resources
+    #[arg(long)]
+    pub offset: Option<i64>,
+    /// The person's timezone (e.g. UTC, America/New_York)
+    #[arg(long)]
+    #[arg(default_value = "UTC")]
+    pub timezone: String,
+    /// A UUID associated to this person
+    #[arg(long)]
+    pub uuid: Option<String>,
+    }
+
+#[derive(Parser, Debug)]
+struct ListArgs {
+/// Filter by last name
+    #[arg(long)]
+    pub last_name: Option<String>,
+    /// Limit the number of responses back
+    #[arg(long)]
+    pub limit: Option<i64>,
+    /// The offset to start returning resources
+    #[arg(long)]
+    pub offset: Option<i64>,
+    }
+
+#[derive(Parser, Debug)]
+struct DeleteArgs {
+/// 
+    pub uuid: String,
+    }
+
+#[derive(Parser, Debug)]
+struct GetArgs {
+/// Filter by last name
+    #[arg(long)]
+    pub last_name: Option<String>,
+    /// 
+    pub uuid: String,
+    }
+
+#[derive(Parser, Debug)]
+struct UpdateArgs {
+/// The person's age
+    #[arg(long)]
+    pub age: Option<i64>,
+    /// The person's first name
+    #[arg(long)]
+    pub first_name: Option<String>,
+    /// The person's hobbies
+    #[arg(long)]
+    pub hobbies: Option<Vec<String>>,
+    /// The person's last name
+    #[arg(long)]
+    pub last_name: Option<String>,
+    /// The person's timezone (e.g. UTC, America/New_York)
+    #[arg(long)]
+    #[arg(default_value = "UTC")]
+    pub timezone: String,
+    /// A UUID associated to this person
+    pub uuid: String,
+    }
+
+#[derive(Subcommand, Debug)]
+enum PostalCodesCommands {
+    /// Create a new postal code in this collection, a new UUID key will be created
+    Create(CreateArgs),
+    /// List all postal codes in this collection
+    List(ListArgs),
+    /// Delete operation for postal_codes
+    Delete(DeleteArgs),
+    /// Get a specific postal code from this collection
+    Get(GetArgs),
+    }
+
+#[derive(Parser, Debug)]
+struct CreateArgs {
+/// Limit the number of responses back
+    #[arg(long)]
+    pub limit: Option<i64>,
+    /// The postal code's name/id
+    #[arg(long)]
+    pub name: Option<String>,
+    /// The offset to start returning resources
+    #[arg(long)]
+    pub offset: Option<i64>,
+    /// A UUID associated to this postal code
+    #[arg(long)]
+    pub uuid: Option<String>,
+    }
+
+#[derive(Parser, Debug)]
+struct ListArgs {
+/// Limit the number of responses back
+    #[arg(long)]
+    pub limit: Option<i64>,
+    /// Filter by name
+    #[arg(long)]
+    pub name: Option<String>,
+    /// The offset to start returning resources
+    #[arg(long)]
+    pub offset: Option<i64>,
+    }
+
+#[derive(Parser, Debug)]
+struct DeleteArgs {
+/// 
+    pub uuid: String,
+    }
+
+#[derive(Parser, Debug)]
+struct GetArgs {
+/// Filter by name
+    #[arg(long)]
+    pub name: Option<String>,
+    /// 
+    pub uuid: String,
+    }
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let cli = Cli::parse();
+
+    // Initialize logging
+    let log_level = if cli.debug {
+        log::LevelFilter::Debug
+    } else {
+        log::LevelFilter::Info
+    };
+    env_logger::Builder::from_default_env()
+        .filter_level(log_level)
+        .init();
+
+    // Connection parameters are forwarded to each resource module, which builds
+    // its own typed client-crate Configuration.  Passing None for base_url
+    // preserves the client crate's compiled-in default base path.
+    let base_url = cli.api_url.clone();
+    let api_key  = cli.api_key.clone();
+
+    let ctx = ApiContext {
+        base_url: base_url.clone(),
+        api_key: api_key.clone(),
+    };
+
+    match &cli.command {
+Commands::ADDRESSBOOK(subcmd) => {
+            if let Err(e) = handle_addressbook_command(&ctx, subcmd).await {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        },
+Commands::PERSONS(subcmd) => {
+            if let Err(e) = handle_persons_command(&ctx, subcmd).await {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        },
+Commands::POSTAL_CODES(subcmd) => {
+            if let Err(e) = handle_postal_codes_command(&ctx, subcmd).await {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        },
+}
+    
+    Ok(())
+}
+

@@ -51,7 +51,6 @@ Once you've provided the core generation details, you can fine-tune the OpenAPI 
 -   **`--output`, `-O`** `TEXT` (Default: `-` for stdout): Where to save the generated specification.
     -   Use `-` to print to your console.
     -   Provide a filename (e.g., `api-spec.yaml`) to save it to a file.
--   **`--ui-server`** (Flag): Launch a local web server to instantly view your generated OpenAPI spec rendered with Swagger UI. Perfect for quick previews!
 -   **`--prefix`** `TEXT`: Add a base path prefix to all your API's URLs. This creates a `servers` section in your OpenAPI spec. Useful for deploying behind a gateway.
 -   **`--version`** `TEXT` (Default: `3.0.0`): The OpenAPI specification version to use (e.g., `3.0.0`, `3.1.0`).
 
@@ -89,24 +88,18 @@ firestone generate \
 ```
 You now have a `library_api.yaml` file containing your OpenAPI specification.
 
-## Instant Preview with Swagger UI
+## Preview with Swagger UI
 
-The `--ui-server` flag is incredibly useful for quickly visualizing your API.
+Serve the file with Swagger UI's image to see how your API looks to its users:
 
 ```bash
-firestone generate \
-  --resources books.yaml \
-  --title "Library API" \
-  --description "API for managing books" \
-  --version "1.0.0" \
-  openapi --ui-server
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/library_api.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
-This command will:
-1.  Generate the OpenAPI spec internally.
-2.  Launch a local web server (usually on `http://localhost:5000` or similar).
-3.  Open your default web browser to display the spec rendered in Swagger UI.
 
-This allows you to immediately see how your API contract looks to consumers, test endpoints, and verify descriptions.
+Then open `http://localhost:8080`. See [Swagger UI](./swagger-ui) for more.
 
 ## Combining Multiple Resources
 

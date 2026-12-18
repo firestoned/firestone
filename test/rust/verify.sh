@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
 #
 # Type-check firestone's generated rust against a real toolchain.
 #
-# The python tests can only inspect the generated text; nothing there catches a
+# Firestone's own tests only compare the generated text; nothing there catches a
 # template that stops compiling. This regenerates into a throwaway crate and runs
 # cargo test for the two variants that differ structurally:
 #
@@ -12,7 +14,9 @@
 # It then runs the committed example crates, which add hand written tests, and the
 # generated axum server.
 #
-# Run it directly, or via `make verify-rust`.
+# Run it directly, or via `make verify-rust`. Without arguments it runs every part, or
+# name the ones to run: validations, server, shapes, examples. They do not depend on each
+# other, so CI runs them side by side.
 set -euo pipefail
 
 FIRESTONE="${FIRESTONE:-firestone}"
@@ -30,6 +34,9 @@ if [ -z "${OPENAPI_GEN}" ]; then
 fi
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "${WORKDIR}"' EXIT
+
+# Every crate below has the same dependencies, so they are only built once.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${WORKDIR}/target}"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RESOURCES="${REPO}/examples/addressbook/addressbook.yaml,${REPO}/examples/addressbook/person.yaml,${REPO}/examples/addressbook/postal_codes.yaml"
@@ -108,21 +115,31 @@ TOML
     done
 }
 
-build with_expressions "${RESOURCES}" ""
-build references_only "${WORKDIR}/references_only.yaml" "--no-default-features"
+verify_validations() {
+    build with_expressions "${RESOURCES}" ""
+    build references_only "${WORKDIR}/references_only.yaml" "--no-default-features"
 
-# The committed example crate carries hand written behaviour tests for the parts of
-# the engine's contract a rule's examples cannot express, so run those too.
-echo "==> committed example crate"
-cargo test --manifest-path "${REPO}/examples/addressbook/validation-rs/Cargo.toml"
-cargo clippy --manifest-path "${REPO}/examples/addressbook/validation-rs/Cargo.toml" \
-    --all-targets --all-features -- -D warnings
+}
+
+# Whether there is an openapi-generator to write the other half of a server.
+has_generator() {
+    [ -n "${OPENAPI_GEN}" ] && return 0
+    if [ -n "${CI:-}" ]; then
+        # CI installs it, so missing here means the step that does was dropped and this
+        # whole part would quietly stop running.
+        echo "no openapi-generator on PATH, and this is CI" >&2
+        exit 1
+    fi
+    echo "    skipped: openapi-generator is not installed"
+    return 1
+}
 
 # The server is openapi-generator's; this is the implementation firestone writes for
 # the traits it declares. Regenerated here so a template that stops compiling, or a
 # name the two no longer agree on, fails.
-echo "==> generated axum server implementation"
-if [ -n "${OPENAPI_GEN}" ]; then
+verify_server() {
+    echo "==> generated axum server implementation"
+    has_generator || return 0
     SERVER="${WORKDIR}/server"
     mkdir -p "${SERVER}"
     "${FIRESTONE}" generate \
@@ -148,7 +165,11 @@ TOML
     cargo clippy --manifest-path "${SERVER}/Cargo.toml" -p type_check_server --no-deps \
         --all-targets -- -D warnings
     cargo test --manifest-path "${SERVER}/Cargo.toml"
+}
 
+verify_shapes() {
+    echo "==> generated axum servers for other operation sets"
+    has_generator || return 0
     # A schema whose operation set differs from the addressbook's exercises other
     # branches of the handlers template, and other import sets. The example alone
     # would let a two-line schema ship broken.
@@ -234,22 +255,34 @@ TOML
         # Not only clippy: a generated test that panics is a generator bug too.
         cargo test --manifest-path "${WORKDIR}/shape/Cargo.toml"
     done
-elif [ -n "${CI:-}" ]; then
-    # CI installs it, so missing here means the step that does was dropped and this
-    # whole leg would quietly stop running.
-    echo "no openapi-generator on PATH, and this is CI" >&2
-    exit 1
-else
-    echo "    skipped: openapi-generator is not installed"
+}
+
+verify_examples() {
+    # The committed example crate carries hand written behaviour tests for the parts of
+    # the engine's contract a rule's examples cannot express, so run those too.
+    echo "==> committed example crate"
+    cargo test --manifest-path "${REPO}/examples/addressbook/validation-rs/Cargo.toml"
+    cargo clippy --manifest-path "${REPO}/examples/addressbook/validation-rs/Cargo.toml" \
+        --all-targets --all-features -- -D warnings
+
+    echo "==> committed example server"
+    cargo clippy --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" -p addressbook_server --no-deps \
+        --all-targets --all-features -- -D warnings
+    cargo test --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml"
+    cargo fmt --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" --all --check
+
+    echo "==> committed example validation crate is formatted"
+    cargo fmt --manifest-path "${REPO}/examples/addressbook/validation-rs/Cargo.toml" --check
+}
+
+if [ "$#" -eq 0 ]; then
+    set -- validations server shapes examples
 fi
+for part in "$@"; do
+    case "${part}" in
+        validations | server | shapes | examples) "verify_${part}" ;;
+        *) echo "there is no part '${part}'" >&2; exit 2 ;;
+    esac
+done
 
-echo "==> committed example server"
-cargo clippy --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" -p addressbook_server --no-deps \
-    --all-targets --all-features -- -D warnings
-cargo test --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml"
-cargo fmt --manifest-path "${REPO}/examples/addressbook/server-rs/Cargo.toml" --all --check
-
-echo "==> committed example validation crate is formatted"
-cargo fmt --manifest-path "${REPO}/examples/addressbook/validation-rs/Cargo.toml" --check
-
-echo "==> generated rust type check clean"
+echo "==> generated rust type check clean: $*"

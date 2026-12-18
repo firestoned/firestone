@@ -23,9 +23,8 @@ These options apply to all firestone commands:
 | Option | Description | Example |
 |--------|-------------|---------|
 | `--help` | Show help message | `firestone --help` |
-| `--version` | Show version | `firestone --version` |
+| `--version`, `-V` | Show version | `firestone --version` |
 | `--debug` | Enable debug logging | `firestone --debug generate ...` |
-| `--verbose`, `-v` | Verbose output | `firestone -v generate ...` |
 
 ## Generate Command
 
@@ -70,9 +69,7 @@ firestone generate --resources <path> [OPTIONS] openapi [OPENAPI_OPTIONS]
 | `--title` | ✅ Yes | - | API title |
 | `--description` | ❌ No | "" | API description |
 | `--version` | ❌ No | "1.0" | API version |
-| `--server <url>` | ❌ No | - | Server URL (can be specified multiple times) |
-| `--ui-server` | ❌ No | False | Start Swagger UI server after generation |
-| `--ui-port <port>` | ❌ No | 5000 | Port for Swagger UI server |
+| `--prefix <url>` | ❌ No | - | What all URLs start with, as the `servers` of the spec |
 | `--output` | ❌ No | stdout | Output file path |
 
 ### Examples
@@ -85,7 +82,7 @@ firestone generate \
   openapi > openapi.yaml
 ```
 
-**With servers and version:**
+**With a server and version:**
 ```bash
 firestone generate \
   --resources user.yaml \
@@ -93,22 +90,11 @@ firestone generate \
   --description "User management system" \
   --version "2.1.0" \
   openapi \
-  --server https://api.example.com \
-  --server https://api-staging.example.com \
+  --prefix https://api.example.com \
   > openapi.yaml
 ```
 
-**With Swagger UI:**
-```bash
-firestone generate \
-  --resources resources/ \
-  --title "My API" \
-  openapi \
-  --ui-server \
-  --ui-port 8080
-```
-
-This opens Swagger UI at `http://localhost:8080/apidocs`.
+To view the result, see [Swagger UI](../../advanced-topics/swagger-ui-server/).
 
 ### Output
 
@@ -138,7 +124,6 @@ firestone generate --resources <path> [OPTIONS] asyncapi [ASYNCAPI_OPTIONS]
 | `--title` | ✅ Yes | - | AsyncAPI title |
 | `--description` | ❌ No | "" | AsyncAPI description |
 | `--version` | ❌ No | "1.0" | AsyncAPI version |
-| `--server <url>` | ❌ No | - | Server URL |
 | `--protocol <proto>` | ❌ No | "ws" | Protocol (ws, wss, http, https) |
 | `--output` | ❌ No | stdout | Output file path |
 
@@ -448,27 +433,15 @@ firestone generate --resources user.yaml openapi | spectral lint -
 
 ---
 
-## Environment Variables
-
-Firestone respects these environment variables:
-
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `FIRESTONE_DEBUG` | Enable debug mode | `export FIRESTONE_DEBUG=1` |
-| `FIRESTONE_LOG_LEVEL` | Set log level | `export FIRESTONE_LOG_LEVEL=DEBUG` |
-
----
-
 ## Exit Codes
 
 | Code | Meaning |
 |------|---------|
 | 0 | Success |
-| 1 | General error |
-| 2 | Invalid arguments |
-| 3 | Resource file not found |
-| 4 | Resource validation failed |
-| 5 | Generation failed |
+| 1 | Something is wrong with a resource or template, or a file cannot be read or written |
+| 2 | Something is wrong with the arguments |
+
+Errors and `--debug` messages go to standard error, so standard output only ever has what was generated.
 
 ---
 
@@ -521,7 +494,7 @@ openapi-generator generate -i openapi.yaml -g python -o client/
 ```bash
 # Watch for changes and regenerate
 while inotifywait -e modify resources/*.yaml; do
-  firestone generate -r resources/ -t "Dev API" openapi --ui-server
+  firestone generate -r resources/ -t "Dev API" openapi > openapi.yaml
 done
 ```
 

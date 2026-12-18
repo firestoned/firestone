@@ -1,0 +1,5 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+# The examples are in the edition that firestone generates, not the one it is written in.
+edition = "2021"

@@ -120,7 +120,7 @@ paths:
 ## Best Practices for Custom Templating
 
 ### 1. Start from Existing Templates
-`firestone`'s default templates are a great starting point. Find them in the `firestone/spec/templates` directory of the `firestone` source code. Copy the relevant template and modify it.
+`firestone`'s default templates are a great starting point. Find them in the [`templates`](https://github.com/firestoned/firestone/tree/main/templates) directory of the `firestone` source code. Copy the relevant template and modify it.
 
 ### 2. Keep it Modular
 For complex templates, break them into smaller, reusable blocks using Jinja2's `{% include %}` or `{% extends %}`.

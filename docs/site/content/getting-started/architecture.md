@@ -128,43 +128,29 @@ from {{ pkg }}.models import {{ rsrc.name | capitalize }}
 
 ## Component Architecture
 
-Firestone is organized into focused Python modules:
+Firestone is written in Rust, with a module for each step:
 
 ```
-firestone/
-├── spec/
-│   ├── _base.py         # Shared utilities and base classes
-│   ├── openapi.py       # OpenAPI generation logic
-│   ├── asyncapi.py      # AsyncAPI generation logic
-│   ├── cli.py           # CLI generation logic
-│   └── streamlit.py     # Streamlit generation logic
-├── schema/              # Jinja2 templates
-│   ├── openapi.jinja2
-│   ├── asyncapi.jinja2
-│   ├── main.py.jinja2
-│   ├── cli_module.py.jinja2
-│   ├── streamlit.py.jinja2
-│   └── streamlit_page.py.jinja2
-└── __main__.py          # CLI entry point
+src/
+├── main.rs, lib.rs, cli.rs   # The command line
+├── resource.rs               # Reading resources, and what they refer to
+├── schema.rs                 # Checking them against schema/resource.yaml
+├── templates.rs              # Rendering
+├── yaml_*.rs, json.rs        # Reading and writing YAML and JSON
+└── spec/                     # A module for every output
+    ├── openapi.rs
+    ├── asyncapi.rs
+    ├── cli.rs, cli_python.rs, cli_rust.rs
+    ├── streamlit.rs
+    ├── rules.rs, validations.rs
+    └── server_rust.rs
+schema/resource.yaml          # What a resource may look like
+templates/                    # The Jinja2 templates
 ```
 
-### Base Module (`_base.py`)
-
-The base module provides shared functionality used across all generators:
-
-- **Schema utilities** - Common schema parsing and transformation
-- **Operation ID generation** - Consistent naming for operations
-- **Jinja2 environment** - Configured template loader
-- **Constants** - Default values like content types
+The schema and the templates are compiled into the binary.
 
 ### Generator Modules
-
-Each output format has a dedicated generator module:
-
-- **`openapi.py`** - Generates OpenAPI 3.0 specs with full REST semantics
-- **`asyncapi.py`** - Generates AsyncAPI 2.5 specs for WebSocket channels
-- **`cli.py`** - Generates Python Click CLIs with CRUD operations
-- **`streamlit.py`** - Generates Streamlit dashboard applications
 
 These modules share a common pattern:
 1. Extract resource metadata and schema
@@ -194,7 +180,7 @@ graph TB
     A -->|Streamlit UI| G[Web Dashboard]
     C1 --> G
 
-    H[firestone-lib] --> A
+    H[firestone-lib] --> F
     A --> I[forevd Auth Proxy]
 ```
 
@@ -225,70 +211,9 @@ Generated CLIs and code use:
 **4. Firestone Ecosystem**
 
 Within the firestone project family:
-- **firestone-lib** - Shared library for common functionality
+- **firestone-lib** - Python helpers that [generated CLIs use](../components/)
 - **forevd** - Authentication/authorization proxy for protecting generated APIs
 - **bindy/bindcar** - Kubernetes-native DNS management (uses firestone principles)
-
-## The firestone vs firestone-lib Split
-
-The firestone ecosystem actually consists of two packages:
-
-### firestone (CLI Tool)
-
-The main `firestone` package provides:
-- Command-line interface for generation
-- Template rendering
-- Output to stdout or files
-- Built-in Swagger UI server for testing
-
-Install with:
-```bash
-poetry add firestoned  # Note: 'd' suffix
-```
-
-Use for:
-- Generating specifications during development
-- Building CI/CD pipelines
-- Creating one-off CLIs
-
-### firestone-lib (Library)
-
-The `firestone-lib` package provides:
-- Programmatic API for generation
-- Reusable schema utilities
-- Template customization hooks
-- Embeddable in other tools
-
-Install with:
-```bash
-poetry add firestone-lib
-```
-
-Use for:
-- Embedding generation in your own tools
-- Programmatic spec generation
-- Custom workflows and automation
-
-Example using the library directly:
-
-```python
-from firestone_lib.spec import openapi
-
-# Load resource data
-with open('addressbook.yaml') as f:
-    rsrc_data = [yaml.safe_load(f)]
-
-# Generate OpenAPI spec
-spec = openapi.generate(
-    rsrc_data=rsrc_data,
-    title='Addressbook API',
-    desc='A simple addressbook',
-    summary='Manage contacts',
-    version='1.0.0'
-)
-
-print(spec)  # YAML string of OpenAPI spec
-```
 
 ## Design Principles
 
@@ -306,7 +231,7 @@ Your JSON Schema resource definitions are the **only** source of truth. All gene
 
 The architecture cleanly separates:
 - **Schema definition** (your YAML files)
-- **Generation logic** (Python modules)
+- **Generation logic** (Rust modules)
 - **Output formatting** (Jinja2 templates)
 
 This makes each layer independently testable and customizable.
@@ -324,7 +249,6 @@ Firestone generates specs that comply with:
 Every part of firestone is designed to be extended:
 - Custom templates for any output format
 - Plugin-based generation for new formats
-- Programmatic API via firestone-lib
 
 ## Performance Considerations
 

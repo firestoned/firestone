@@ -71,7 +71,7 @@ Integrate your `firestone`-generated specs into dedicated API design and governa
 -   **SwaggerHub:** Collaborate on API design, document, and manage the API lifecycle.
 
 ### 6. Documentation Generators
-While Swagger UI (which `firestone` supports directly with `--ui-server`) is excellent, other tools offer different documentation styles:
+While Swagger UI is excellent, other tools offer different documentation styles:
 -   **ReDoc:** Generates attractive, responsive API documentation.
 -   **Custom Tools:** Build your own documentation using libraries that parse OpenAPI specs.
 

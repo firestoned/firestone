@@ -18,7 +18,7 @@ To regenerate the OpenAPI spec from the resource files:
 
 ```bash
 # From the repository root
-unset PYTHONPATH && poetry run firestone generate \
+firestone generate \
   -t "Addressbook API" \
   -d "Example person and addressbook API" \
   -v 1.0 \
@@ -30,7 +30,7 @@ To regenerate the Rust CLI:
 
 ```bash
 # From the repository root
-unset PYTHONPATH && poetry run firestone generate \
+firestone generate \
   -t "Addressbook API" \
   -d "Example person and addressbook API" \
   -v 1.0 \
@@ -54,7 +54,7 @@ Generate one `.rs` file per resource using `--as-modules`. This also emits a
 
 ```bash
 # From the repository root
-unset PYTHONPATH && poetry run firestone generate \
+firestone generate \
   -t "Addressbook API" \
   -d "Example person and addressbook API" \
   -v 1.0 \
@@ -108,7 +108,7 @@ client_pkg: project_b_client
 ```
 
 ```bash
-unset PYTHONPATH && poetry run firestone generate \
+firestone generate \
   -t "Combined API" -d "Multi-project CLI" -v 1.0 \
   -r project_a/users.yaml,project_b/users.yaml \
   cli --language rust \

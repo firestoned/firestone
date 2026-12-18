@@ -1,0 +1,7 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+# The text of templates and golden files is compared, and compiled in, byte for byte.
+* text=auto eol=lf
+tests/golden/** linguist-generated=true
+examples/** linguist-generated=true

@@ -166,21 +166,6 @@ Let's say you're building a task management API. You have resources like `tasks`
 
 **Time saved:** Hours per resource. Consistency guaranteed.
 
-## Package Name Quirk
-
-> **Why is the package called `firestoned` instead of `firestone`?**
->
-> The name `firestone` was already taken on PyPI. So we added a 'd' → `firestoned`.
-> But the module you import is still `firestone`.
-
-```bash
-# Install
-pip install firestoned
-
-# Use
-import firestone
-```
-
 ## Next Steps
 
 Now that you understand what firestone does, learn how it works:

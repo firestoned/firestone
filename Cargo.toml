@@ -1,0 +1,45 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "firestone"
+version = "0.12.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+repository = "https://github.com/firestoned/firestone"
+homepage = "https://firestoned.github.io/firestone"
+description = "Generate API specifications, clients and servers from resource schemas"
+keywords = ["openapi", "asyncapi", "codegen", "schema", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+authors = ["Erick Bourgeois <erick@jeb.ca>"]
+include = ["src/**/*.rs", "templates/**/*", "schema/**/*", "README.md", "LICENSE"]
+
+# Two, by policy: see .claude/rules/dependencies.md. What firestone would use from a crate
+# is owned instead when it comes to 500 lines or less.
+[dependencies]
+minijinja = { version = "3.1.0", default-features = false, features = ["adjacent_loop_items", "builtins", "loop_controls", "macros", "multi_template", "std_collections"] }
+saphyr-parser = "0.4.1"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.dev]
+debug = "line-tables-only"

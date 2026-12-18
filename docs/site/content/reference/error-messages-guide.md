@@ -720,7 +720,7 @@ firestone --debug generate --resources user.yaml openapi
 firestone --version
 
 # Update if old
-pip install --upgrade firestoned
+brew upgrade firestone
 ```
 
 ---

@@ -1,0 +1,65 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+# New advisories appear without any change here, so the scan of a pull request is not
+# enough. A failure of the scheduled run is the signal to make a patch release.
+# build.yaml runs the same jobs.
+name: Security Scan
+
+on:
+  workflow_call:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Advisories, Licenses, Sources
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the tools
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: cargo-deny,cargo-audit,cargo-machete
+
+      - name: cargo-deny
+        run: make cargo-deny
+
+      - name: cargo-audit
+        run: make cargo-audit
+
+      - name: cargo-machete
+        run: make cargo-machete
+
+  secrets:
+    name: Secrets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # all of the history
+          persist-credentials: false
+
+      - name: gitleaks
+        run: make gitleaks
+
+  sast:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: semgrep
+        run: make semgrep

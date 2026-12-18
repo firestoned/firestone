@@ -511,13 +511,17 @@ Always test edge cases:
 # Test invalid combinations
 ```
 
-Use Firestone's Swagger UI server to interactively test:
+Use Swagger UI to test interactively:
 
 ```bash
 firestone generate \
   --resources resource.yaml \
-  openapi \
-  --ui-server
+  openapi > openapi.yaml
+
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/openapi.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
 
 Try submitting various payloads and see which ones validate.
