@@ -9,6 +9,7 @@ pub mod cli;
 pub mod error;
 pub mod json;
 pub mod log;
+pub mod methods;
 pub mod names;
 pub mod node;
 pub mod resource;

@@ -121,7 +121,13 @@ pip uninstall firestoned
 brew install firestoned/tap/firestone
 ```
 
-Custom templates are still Jinja2. They are rendered by [MiniJinja](https://docs.rs/minijinja), which has Python's methods on strings, lists and dictionaries that firestone's own templates use, but not all of them.
+Custom templates are still Jinja2. They are rendered by [MiniJinja](https://docs.rs/minijinja), and can call the methods of Python's strings, such as `rstrip` and `split`, and the common ones of lists and dictionaries. What is not supported is an error that names it and its line:
+
+- Methods that remove or reorder, such as `pop`, `insert` and `sort`. Use filters, such as `sort`.
+- Changing a list or dictionary written in the template, except for `append` and `extend` on one that starts as `{% set names = [] %}`.
+- Some filters of Jinja2: `wordwrap`, `truncate`, `wordcount`, `urlencode`, `striptags` and `tojson(indent=...)`.
+
+Three things print differently: tuples as lists, `[1, 2]` and not `(1, 2)`, quotes from `escape` as `&#x27;` and not `&#39;`, and the layout of `pprint`.
 
 ## Installing Additional Tools
 

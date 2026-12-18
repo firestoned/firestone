@@ -37,4 +37,5 @@ Both without default features where they have any.
 | `json.rs` | 207 | `serde_json` |
 | `node.rs` | 357 | `indexmap`, and the value types of both |
 | `schema.rs` | 122 | `jsonschema`, for the keywords `schema/resource.yaml` uses |
+| `methods.rs` | 482 | `minijinja-contrib`, which lacks `rsplit`, `partition`, `removeprefix`, `update` and others |
 | `error.rs`, `log.rs` | 39 | `anyhow`, `tracing` |

@@ -11,14 +11,17 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use minijinja::value::{Enumerator, Object, ObjectRepr, ValueKind};
-use minijinja::{AutoEscape, Environment, ErrorKind, State, UndefinedBehavior, Value};
+use minijinja::{AutoEscape, Environment, UndefinedBehavior, Value};
 
 use crate::error::{Context, Result};
 use crate::node::{List, Map, Node};
 use crate::text::{self, Json};
-use crate::{names, yaml_write};
+use crate::{methods, names, yaml_write};
 
 const YAML_INDENT: &str = "  ";
+/// What Jinja2 indents with, and how wide it centers, unless told otherwise.
+const INDENT: usize = 4;
+const CENTER_WIDTH: i64 = 80;
 const NEW_LIST: &str = "new_list";
 /// What ends a `set` block.
 const EMPTY_LISTS: [&str; 4] = [" -%}", " %}", "-%}", "%}"];
@@ -153,7 +156,7 @@ fn environment() -> Environment<'static> {
     let mut env = Environment::new();
     env.set_undefined_behavior(UndefinedBehavior::Lenient);
     env.set_auto_escape_callback(|_| AutoEscape::None);
-    env.set_unknown_method_callback(call_method);
+    env.set_unknown_method_callback(|_, value, method, args| methods::call(value, method, args));
     env.set_formatter(|out, _, value| {
         if !value.is_undefined() {
             out.write_str(&text::display(&from_value(value)))?;
@@ -171,6 +174,11 @@ fn environment() -> Environment<'static> {
         }
         .write(&from_value(value))
     });
+    env.add_filter("indent", indent);
+    env.add_filter("center", |text: &Value, width: Option<i64>| {
+        let text = text::display(&from_value(text));
+        methods::pad(&text, "center", width.unwrap_or(CENTER_WIDTH), " ")
+    });
     env.add_filter("yaml_pretty", |value: &Value| {
         yaml_pretty(&from_value(value))
     });
@@ -184,13 +192,7 @@ fn yaml_pretty(node: &Node) -> String {
         .lines()
         .map(|line| format!("{YAML_INDENT}{line}"))
         .collect();
-    lines
-        .join(
-            "
-",
-        )
-        .trim_end()
-        .to_owned()
+    lines.join("\n").trim_end().to_owned()
 }
 
 /// A node as a template sees it. It stays the same node, so what is shared stays shared.
@@ -276,65 +278,34 @@ impl Object for MapObject {
     }
 }
 
-/// The methods of Python's strings and dicts that templates use.
-fn call_method(
-    _: &mut State<'_, '_>,
-    value: &Value,
-    method: &str,
-    args: &[Value],
-) -> std::result::Result<Value, minijinja::Error> {
-    let arg = |at: usize| args.get(at).and_then(Value::as_str).unwrap_or_default();
-    if let Some(text) = value.as_str() {
-        return Ok(match method {
-            "capitalize" => names::capitalize(text).into(),
-            "lower" => text.to_lowercase().into(),
-            "upper" => text.to_uppercase().into(),
-            "strip" => text.trim().into(),
-            "replace" => text.replace(arg(0), arg(1)).into(),
-            "startswith" => text.starts_with(arg(0)).into(),
-            "endswith" => text.ends_with(arg(0)).into(),
-            "split" if args.is_empty() => text.split_whitespace().map(Value::from).collect(),
-            "split" => text.split(arg(0)).map(Value::from).collect(),
-            "join" => {
-                let mut parts = Vec::new();
-                for part in args.first().unwrap_or(&Value::default()).try_iter()? {
-                    parts.push(part.to_string());
-                }
-                parts.join(text).into()
-            }
-            _ => return Err(ErrorKind::UnknownMethod.into()),
-        });
-    }
-    if let (Some(list), "append", Some(item)) = (
-        value.downcast_object_ref::<ListObject>(),
-        method,
-        args.first(),
-    ) {
-        list.0.push(from_value(item));
-        return Ok(Value::from(()));
-    }
-    if value.kind() == ValueKind::Map {
-        let entry = |key: &Value| value.get_item(key).unwrap_or_default();
-        let keys = || value.try_iter().into_iter().flatten();
-        return Ok(match method {
-            "get" => {
-                let found = args.first().map(entry).unwrap_or_default();
-                let default = || args.get(1).cloned().unwrap_or_else(|| Value::from(()));
-                if found.is_undefined() {
-                    default()
-                } else {
-                    found
-                }
-            }
-            "keys" => keys().collect(),
-            "values" => keys().map(|key| entry(&key)).collect(),
-            "items" => keys()
-                .map(|key| Value::from(vec![key.clone(), entry(&key)]))
-                .collect(),
-            _ => return Err(ErrorKind::UnknownMethod.into()),
-        });
-    }
-    Err(ErrorKind::UnknownMethod.into())
+/// The list of firestone behind a value, if it is one. One written in a template is not.
+pub fn as_list(value: &Value) -> Option<List> {
+    Some(value.downcast_object_ref::<ListObject>()?.0.clone())
+}
+
+/// The map of firestone behind a value, if it is one. One written in a template is not.
+pub fn as_map(value: &Value) -> Option<Map> {
+    Some(value.downcast_object_ref::<MapObject>()?.0.clone())
+}
+
+/// Indent lines as Jinja2 does, which also makes every line end the same.
+fn indent(text: &str, width: Option<usize>, first: Option<bool>, blank: Option<bool>) -> String {
+    let space = " ".repeat(width.unwrap_or(INDENT));
+    // So that a line end at the end is one more, empty line
+    let lines = methods::split_lines(&format!("{text}\n"), false);
+    let lines = lines.iter().enumerate().map(|(at, line)| {
+        let plain = if at == 0 {
+            !first.unwrap_or(false)
+        } else {
+            line.is_empty() && !blank.unwrap_or(false)
+        };
+        if plain {
+            line.clone()
+        } else {
+            format!("{space}{line}")
+        }
+    });
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]
