@@ -278,6 +278,16 @@ properties:
           properties:
             description: A list of properties this resource has
             type: object
+            additionalProperties:
+              properties:
+                schema:
+                  properties:
+                    extends_attribute:
+                      description: >
+                        Add routes for the individual values of this attribute, as
+                        described by the rest of this block, and leave the routes and
+                        the type of the attribute itself alone
+                      type: boolean
           additionalProperties: true
         required:
           - properties

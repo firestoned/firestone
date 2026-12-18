@@ -13,6 +13,7 @@ import jinja2
 from firestone_lib import utils
 
 from firestone.spec import _base as spec_base
+from firestone.spec import attr_routes as spec_attr_routes
 from firestone.spec import openapi as spec_openapi
 
 PARAM_TYPE_TO_ATTR_TYPE = {
@@ -134,7 +135,7 @@ def get_instance_ops(
     ops = []
     top_level = False
     for method in spec_openapi.RSRC_INST_HTTP_METHODS:
-        if methods and method not in methods:
+        if methods is not None and method not in methods:
             _LOGGER.info(
                 f"Skipping the definition of {method} in resource instance generation, "
                 "as it is not in the defined methods requested"
@@ -191,7 +192,7 @@ def get_resource_ops(
 
     top_level = True
     for method in spec_openapi.RSRC_HTTP_METHODS:
-        if methods and method not in methods:
+        if methods is not None and method not in methods:
             _LOGGER.info(
                 f"Skipping the definition of {method} in resource generation, "
                 "as it is not in the defined methods requested"
@@ -256,7 +257,7 @@ def get_ops(
         rsrc_name,
         schema,
         baseurl,
-        methods=methods.get("resource", {}),
+        methods=methods.get("resource"),
         descs=descs.get("resource", {}),
         keys=keys,
     )
@@ -269,7 +270,7 @@ def get_ops(
         rsrc_name,
         schema,
         instance_baseurl,
-        methods=methods.get("instance", {}),
+        methods=methods.get("instance"),
         descs=descs.get("instance", {}),
         keys=keys,
     )
@@ -295,7 +296,7 @@ def generate(
     _LOGGER.debug(f"col_mappings: {col_mappings}")
 
     rsrcs = []
-    for rsrc in rsrc_data:
+    for rsrc in spec_attr_routes.lift(rsrc_data):
         rsrc_name = rsrc["kind"]
         url_name = rsrc.get("plural") or rsrc_name
         baseurl = "/"

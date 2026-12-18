@@ -49,6 +49,12 @@ pub enum {{ rsrc["pascal_name"] }}Commands {
     /// {{ op["description"] }}
     {{ op["pascal_name"] }}({{ op["pascal_name"] }}Args),
     {% endfor -%}
+
+    {% for group in rsrc["attr_groups"] -%}
+    /// Commands for a single value of {{ group["name"] }}
+    #[command(subcommand, name = "{{ group["command"] }}")]
+    {{ group["name"] | pascal }}({{ rsrc["pascal_name"] }}{{ group["name"] | pascal }}Commands),
+    {% endfor -%}
 }
 
 {# Resource operations -#}

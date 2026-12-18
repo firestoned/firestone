@@ -10,6 +10,7 @@ import copy
 import logging
 
 from firestone.spec import _base as spec_base
+from firestone.spec import attr_routes as spec_attr_routes
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ def get_binding(
     :param str method: the method being used in this binging
     """
     query_params = schema.get("query_params", [])
-    default_query_params = meta.get("default_query_params")
+    default_query_params = meta.get("default_query_params") or []
     query_params.extend(default_query_params)
 
     query = {}
@@ -153,7 +154,7 @@ def get_channel(
 
     # TODO: send what operation types, as a list
     if not rsrc_name:
-        rsrc_name = meta["name"]
+        rsrc_name = meta["kind"]
 
     channel = {
         "description": f"Channel for {baseurl}",
@@ -164,10 +165,10 @@ def get_channel(
         for key in keys:
             key_name = key["name"]
             _LOGGER.debug(f"key_name: {key_name}: {baseurl}")
-            if key_name not in baseurl:
+            if f"{{{key_name}}}" not in baseurl:
                 continue
             channel["parameters"][key_name] = {
-                "description": key["description"],
+                "description": key.get("description", f"The {key_name} in {baseurl}"),
                 "schema": key.get("schema") or {"type": "string"},
             }
     _LOGGER.debug(f"channel: {channel}")
@@ -431,7 +432,8 @@ def generate(rsrc_data: list, title: str, desc: str, summary: str, version: str)
     components = {"schemas": {}}
     all_channels = {}
     servers = {}
-    for rsrc in rsrc_data:
+    # There is no channel for a single value of an attribute, only for the attribute
+    for rsrc in spec_attr_routes.lift(rsrc_data):
         rsrc_name = rsrc["kind"]
         url_name = rsrc.get("plural") or rsrc_name
         baseurl = "/"
@@ -457,6 +459,7 @@ def generate(rsrc_data: list, title: str, desc: str, summary: str, version: str)
             baseurl,
             rschema,
             keys=[],
+            rsrc_name=rsrc_name,
             channels={},
             components=components,
         )

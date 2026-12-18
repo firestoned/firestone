@@ -96,6 +96,17 @@ firestone generate ... cli --as-modules --output-dir library_cli_modules
 firestone generate ... cli --language rust --as-modules --output-dir src/bin
 ```
 
+## Commands for Single Values
+
+An attribute with [`extends_attribute`](../../../core-concepts/resource-schema/methods#adding-and-removing-single-values) gets a nested group of commands, in both languages:
+
+```bash
+books tags add <book_id> <tag>
+books tags remove <book_id> <tag> --dry-run
+books tags get <book_id> <tag>
+```
+
+For Rust, generate the client with `sortParamsByRequiredFlag` and `prependFormOrBodyParameters` both set to `true`, as the other commands need.
 
 ---
 ## Next Steps

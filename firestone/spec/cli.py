@@ -10,6 +10,7 @@ import os
 import jinja2
 
 from firestone.spec import _base as spec_base
+from firestone.spec import attr_routes as spec_attr_routes
 from firestone.spec import openapi as spec_openapi
 
 PARAM_TYPE_TO_ATTR_TYPE = {
@@ -137,7 +138,7 @@ def get_instance_ops(
     ops = []
     top_level = False
     for method in spec_openapi.RSRC_INST_HTTP_METHODS:
-        if methods and method not in methods:
+        if methods is not None and method not in methods:
             _LOGGER.info(
                 f"Skipping the definition of {method} in resource instance generation, "
                 "as it is not in the defined methods requested"
@@ -196,7 +197,7 @@ def get_resource_ops(
 
     top_level = True
     for method in spec_openapi.RSRC_HTTP_METHODS:
-        if methods and method not in methods:
+        if methods is not None and method not in methods:
             _LOGGER.info(
                 f"Skipping the definition of {method} in resource generation, "
                 "as it is not in the defined methods requested"
@@ -266,7 +267,7 @@ def get_ops(
         rsrc_name,
         schema,
         baseurl,
-        methods=methods.get("resource", {}),
+        methods=methods.get("resource"),
         descs=descs.get("resource", {}),
         keys=keys,
         default_query_params=default_query_params,
@@ -280,7 +281,7 @@ def get_ops(
         rsrc_name,
         schema,
         instance_baseurl,
-        methods=methods.get("instance", {}),
+        methods=methods.get("instance"),
         descs=descs.get("instance", {}),
         keys=keys,
     )
@@ -302,7 +303,7 @@ def generate(
 ):
     """Generate a Click based CLI script based on the resource data sent and other meta data."""
     rsrcs = []
-    for rsrc in rsrc_data:
+    for rsrc in spec_attr_routes.lift(rsrc_data, keep=True):
         rsrc_name = rsrc["kind"]
         url_name = rsrc.get("plural") or rsrc_name
         baseurl = "/"
@@ -316,11 +317,12 @@ def generate(
 
         comp_name = rsrc.get("singular") or spec_base.to_singular(rsrc_name)
 
+        keys = []
         ops = get_ops(
             rsrc,
             baseurl,
             ops={},
-            keys=[],
+            keys=keys,
             default_query_params=default_query_params,
         )
         _LOGGER.debug(f"ops: {ops}")
@@ -330,6 +332,14 @@ def generate(
                 "url_name": url_name,
                 "comp_name": comp_name,
                 "operations": ops,
+                "attr_groups": spec_attr_routes.cli_groups(
+                    comp_name,
+                    rsrc["schema"],
+                    f"{baseurl}/{{{rsrc['schema']['key']['name']}}}",
+                    keys,
+                    spec_openapi.get_params,
+                    params_to_attrs,
+                ),
             }
         )
 

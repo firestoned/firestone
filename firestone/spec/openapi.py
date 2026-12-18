@@ -10,6 +10,7 @@ import http.client
 import logging
 
 from firestone.spec import _base as spec_base
+from firestone.spec import attr_routes as spec_attr_routes
 from firestone.spec import validations as spec_validations
 
 DEFAULT_VERSION = "3.0.0"
@@ -216,7 +217,7 @@ def get_params(
     if keys:
         for key in keys:
             key_name = key["name"]
-            if key_name not in baseurl:
+            if f"{{{key_name}}}" not in baseurl:
                 continue
             parameters.append(
                 {
@@ -255,10 +256,15 @@ def add_resource_methods(
     if not descs:
         descs = {}
 
+    # An empty list is none at all, as opposed to no list, which is all of them
+    if methods is not None and not methods:
+        paths.pop(baseurl, None)
+        return paths
+
     paths[baseurl] = {}
 
     for method in RSRC_HTTP_METHODS:
-        if methods and method not in methods:
+        if methods is not None and method not in methods:
             _LOGGER.info(
                 f"Skipping the definition of {method} in resource generation, "
                 "as it is not defined in methods.resource requested"
@@ -319,7 +325,7 @@ def add_instance_methods(
     paths[baseurl] = {}
     for method in RSRC_INST_HTTP_METHODS:
         _LOGGER.debug(f"baseurl: {baseurl}")
-        if methods and method not in methods:
+        if methods is not None and method not in methods:
             _LOGGER.info(
                 f"Skipping the definition of {method} in resource instance generation, "
                 "as it is not defined in methods.instance requested"
@@ -449,6 +455,59 @@ def add_instance_attr_methods(
                 )
 
 
+def add_attr_value_methods(
+    rsrc_name: str,
+    schema: dict,
+    baseurl: str,
+    paths: dict,
+    keys: list = None,
+    components: dict = None,
+    orig_rsrc_name: str = None,
+    security: dict = None,
+):
+    """Add the methods for the individual values of an attribute to the paths.
+
+    These come from ``extends_attribute`` blocks, and only ever add to the document.
+
+    :param str rsrc_name: the resource name
+    :param dict schema: the schema for this resource name
+    :param str baseurl: the path of an instance of this resource
+    :param dict paths: the paths
+    :param list keys: the keys for the instance of this resource
+    :param dict components: the components
+    """
+    security = security or {}
+    # A value belongs to both levels: it is addressed like an instance, and changes the
+    # attribute. Securing either one has to cover it, or it would be a way around.
+    secured = [*security.get("instance", []), *security.get("instance_attrs", [])]
+
+    for route in spec_attr_routes.routes(rsrc_name, schema, baseurl):
+        path = route["path"]
+        item = route["item"]
+        if route["component"]:
+            components["schemas"][route["component"]] = item
+            item = {"$ref": f"#/components/schemas/{route['component']}"}
+
+        paths[path] = {}
+        for method in route["methods"]:
+            opr = get_method_op(
+                path,
+                method,
+                item,
+                desc=route["descriptions"].get(method),
+                attr_name=route["attr"],
+            )
+            if not route["has_body"]:
+                opr.pop("requestBody", None)
+            if method in secured:
+                opr["security"] = [{list(security["scheme"].keys())[0]: []}]
+            opr["parameters"] = get_params(
+                path, method, route["block"], keys=[*(keys or []), route["key"]]
+            )
+            opr["tags"] = [orig_rsrc_name or rsrc_name]
+            paths[path][method] = opr
+
+
 def get_paths(
     rsrc_name: str,
     rsrc: dict,
@@ -487,14 +546,14 @@ def get_paths(
         schema,
         baseurl,
         paths,
-        methods=methods.get("resource", {}),
+        methods=methods.get("resource"),
         descs=descs.get("resource", {}),
         keys=keys,
         default_query_params=default_query_params,
         orig_rsrc_name=orig_rsrc_name,
         security=security,
     )
-    _LOGGER.debug(f"paths[{baseurl}]: {paths[baseurl]}")
+    _LOGGER.debug(f"paths[{baseurl}]: {paths.get(baseurl)}")
 
     instance_baseurl = "/".join([baseurl, f"{{{key['name']}}}"])
     _LOGGER.debug(f"instance_baseurl: {instance_baseurl}")
@@ -528,6 +587,20 @@ def get_paths(
             security=security,
         )
 
+    # 4. Add the routes for the individual values of an attribute. An embedded resource
+    # only gets them if its instances are exposed here in the first place.
+    if "schema" in rsrc or methods.get("instance") or methods.get("instance_attrs"):
+        add_attr_value_methods(
+            rsrc_name,
+            schema,
+            instance_baseurl,
+            paths,
+            keys=keys,
+            components=components,
+            orig_rsrc_name=orig_rsrc_name,
+            security=security,
+        )
+
     return paths
 
 
@@ -551,7 +624,9 @@ def add_rsrc_components(
     # add_resource_methods emits every collection method when methods.resource is
     # absent, so the components have to be worked out the same way or the document
     # ends up referencing a Create/Update schema it never defines.
-    rscr_methods = methods.get("resource") or RSRC_HTTP_METHODS
+    rscr_methods = methods.get("resource")
+    if rscr_methods is None:
+        rscr_methods = RSRC_HTTP_METHODS
     rscr_inst_methods = methods.get("instance", [])
     _LOGGER.debug(f"rscr_methods: {rscr_methods}")
     _LOGGER.debug(f"rscr_inst_methods: {rscr_inst_methods}")
@@ -645,6 +720,7 @@ def generate(
     # 'references' and 'validations' are firestone concepts, not JSON Schema, so they
     # never make it into the components or the paths.
     rsrc_data = spec_validations.strip(rsrc_data)
+    rsrc_data = spec_attr_routes.lift(rsrc_data, keep=True)
 
     components = {"schemas": {}}
     if validations:
@@ -701,6 +777,11 @@ def generate(
             key_name = rsrc["schema"]["key"]["name"]
             properties = rsrc["schema"]["items"]["properties"]
             attrs = [attr for attr in properties if properties[attr].get("expose", True)]
+            # Changing one value of an attribute can break a rule like changing them all
+            attrs.extend(
+                f"{attr}/{{{block['key']['name']}}}"
+                for attr, block in rsrc["schema"].get(spec_attr_routes.LIFTED, {}).items()
+            )
             add_validation_responses(
                 paths, baseurl, f"{baseurl}/{{{key_name}}}", rules, attrs=attrs
             )

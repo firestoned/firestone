@@ -153,6 +153,10 @@ methods:
 - `patch` - Update resource
 - `delete` - Delete resource
 
+An empty list generates no methods at that level. Leaving out `resource` generates all of them.
+
+To also get routes for the individual values of an attribute, such as `/books/{book_id}/tags/{tag}`, see [Adding and Removing Single Values](../../core-concepts/resource-schema/methods#adding-and-removing-single-values).
+
 **Examples:**
 
 ```yaml

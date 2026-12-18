@@ -41,7 +41,12 @@ from {{ client_pkg }}.models import create_{{ comp_name }} as create_{{ comp_nam
 {% if ns.has_update -%}
 from {{ client_pkg }}.models import update_{{ comp_name }} as update_{{ comp_name }}_model
 {% endif -%}
-{% endfor %}
+{%- for group in rsrc["attr_groups"] %}
+{%- for op in group["operations"] if op["body_model"] %}
+from {{ client_pkg }}.models import {{ op["body_model"] }} as {{ op["body_model"] }}_model
+{%- endfor %}
+{%- endfor %}
+{%- endfor %}
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -267,6 +272,11 @@ async def {{ op["id"] }}(ctx_obj{% for attr in op["attrs"]|sort(attribute='name'
 
 
 {% endfor -%}
+{% if rsrc["attr_groups"] -%}
+{% include "_attr_groups.py.jinja2" %}
+
+
+{% endif -%}
 {% endfor -%}
 
 

@@ -65,6 +65,7 @@ struct Cli {
 enum Commands {
 {% for rsrc in rsrcs|sort(attribute='name') -%}
     /// High level command for {{ rsrc["name"] }}
+    #[command(subcommand)]
     {{ rsrc["upper_name"] }}({{ rsrc["pascal_name"] }}Commands),
 {% endfor -%}
 }
@@ -83,6 +84,12 @@ enum {{ rsrc["pascal_name"] }}Commands {
     {% for op in rsrc["operations"]["instance"]|sort(attribute='name') -%}
     /// {{ op["description"] }}
     {{ op["pascal_name"] }}({{ op["pascal_name"] }}Args),
+    {% endfor -%}
+
+    {% for group in rsrc["attr_groups"] -%}
+    /// Commands for a single value of {{ group["name"] }}
+    #[command(subcommand, name = "{{ group["command"] }}")]
+    {{ group["name"] | pascal }}({{ rsrc["pascal_name"] }}{{ group["name"] | pascal }}Commands),
     {% endfor -%}
 }
 

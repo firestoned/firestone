@@ -166,7 +166,9 @@ TOML
   instance: [get]" \
                  "instance: [get, delete]" \
                  "instance: [head]" \
-                 "instance_attrs: [get, put, delete]"; do
+                 "instance_attrs: [get, put, delete]" \
+                 "resource: [get]
+  instance: [get, delete] # with values"; do
         # Printed so a failure in CI names the shape that produced it.
         echo "    shape: methods.${shape}" | tr '\n' ' '
         echo
@@ -189,6 +191,24 @@ schema:
       name:
         type: string
 YAML
+        # The routes for a single value of an attribute must not be wired to the
+        # backend calls of the resource it belongs to.
+        if [[ "${shape}" == *"# with values" ]]; then
+            cat >> "${WORKDIR}/shape.yaml" <<'YAML'
+      tags:
+        type: array
+        items:
+          type: string
+        schema:
+          extends_attribute: true
+          key:
+            name: tag
+          methods:
+            instance: [get, head, put, delete]
+          items:
+            type: string
+YAML
+        fi
         rm -rf "${WORKDIR}/shape"
         mkdir -p "${WORKDIR}/shape"
         "${FIRESTONE}" generate --title S --description S --version 1.0 \
