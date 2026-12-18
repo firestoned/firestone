@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+name: firestone CodeQL configuration
+
+# Tests use made-up values, and the examples are generated.
+paths-ignore:
+  - "src/**/*_tests.rs"
+  - "tests/**"
+  - "test/**"
+  - "examples/**"

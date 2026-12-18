@@ -540,11 +540,15 @@ openapi-generator generate \
 firestone generate \
   --resources resources/ \
   --title "E-Commerce API" \
-  openapi \
-  --ui-server
+  openapi > openapi.yaml
+
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/openapi.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
 
-Visit http://127.0.0.1:5000/apidocs
+Visit http://localhost:8080
 
 ## Key Learnings
 

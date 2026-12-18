@@ -186,7 +186,7 @@ paths:
 
 ### Test with Swagger UI
 
-Firestone includes a built-in Swagger UI server for testing:
+View the spec with Swagger UI's image:
 
 ```bash
 firestone generate \
@@ -194,13 +194,17 @@ firestone generate \
     --description "API for managing a library's book collection" \
     --version "1.0.0" \
     --resources book.yaml \
-    openapi \
-    --ui-server
+    openapi > openapi.yaml
+
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/openapi.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
 
-This starts a web server. Open your browser to:
+Open your browser to:
 ```
-http://127.0.0.1:5000/apidocs
+http://localhost:8080
 ```
 
 You'll see interactive API documentation where you can test endpoints!

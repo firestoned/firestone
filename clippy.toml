@@ -1,0 +1,5 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

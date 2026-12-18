@@ -5,7 +5,7 @@ weight: 4
 
 # Understanding the Rust API References
 
-The Rust projects in the Firestone ecosystem (`bindy` and `bindcar`) have their own auto-generated documentation, separate from the Python `pdoc` reference. These are generated using standard Rust tooling and provide deep insight into the infrastructure layer.
+The Rust projects in the Firestone ecosystem (`bindy` and `bindcar`) have their own auto-generated documentation. These are generated using standard Rust tooling and provide deep insight into the infrastructure layer.
 
 ## Bindy: CRD API Reference (`crddoc`)
 
@@ -56,7 +56,7 @@ This command runs `cargo doc`, which generates a self-contained HTML website wit
 ### Accessing the Bindcar Reference
 The output is placed in the `target/doc/` directory within the `bindcar` project. You can open the main page by opening `target/doc/bindcar/index.html` in your browser.
 
-Unlike the `pdoc` and `crddoc` outputs, this `rustdoc` site is **not** integrated into the main Hugo website. It is a separate artifact. The main website may link to it, but it is a standalone piece of documentation.
+Unlike the `crddoc` output, this `rustdoc` site is **not** integrated into the main Hugo website. It is a separate artifact. The main website may link to it, but it is a standalone piece of documentation.
 
 ### How to Contribute
 Similar to `bindy`, you improve the `rustdoc` output by editing the `///` and `//!` documentation comments within the `bindcar/src/` source code files. After editing, run `make docs` again to see your changes.

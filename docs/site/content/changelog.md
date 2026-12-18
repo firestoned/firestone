@@ -6,7 +6,14 @@ description = "History of changes, improvements, and fixes in the Firestone proj
 
 ## Version History
 
-### v0.8.0 (Current)
+Newer versions are in the [releases on GitHub](https://github.com/firestoned/firestone/releases).
+
+### v0.12.0
+*   **Change:** Firestone is now one binary, written in Rust. Install it with `brew install firestoned/tap/firestone`. What it generates is the same. See [Coming from the Python Package](../getting-started/installation/#coming-from-the-python-package).
+*   **Removed:** `openapi --ui-server`, and the `firestoned` package on PyPI.
+*   **Fix:** `--template` with a file that does not exist is an error. It used to be ignored.
+
+### v0.8.0
 *   **Feature:** Added support for Python 3.12 and 3.13.
 *   **Feature:** Integrated `pdoc-markdown` for auto-generated API documentation.
 *   **Improvement:** Migrated documentation site to Zola.

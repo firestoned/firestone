@@ -39,7 +39,7 @@ That's it. No relationships, no authentication, no complex types. Just the funda
 
 ```bash
 # Ensure firestone is installed
-poetry add firestoned
+brew install firestoned/tap/firestone
 ```
 
 ## Step 1: Create Your Resource Definition
@@ -439,11 +439,15 @@ firestone generate \
     --description "Simple task management API" \
     --version "1.0.0" \
     --resources task.yaml \
-    openapi \
-    --ui-server
+    openapi > openapi.yaml
+
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/openapi.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
 
-Open: http://127.0.0.1:5000/apidocs
+Open: http://localhost:8080
 
 **Try it out:**
 

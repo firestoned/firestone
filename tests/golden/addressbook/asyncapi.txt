@@ -1,0 +1,822 @@
+==> stdout <==
+asyncapi: 2.5.0
+defaultContentType: application/json
+info:
+  title: "A \"title\" {x}"
+  description: "It\u0027s a \u003cdescription\u003e"
+  version: '1.0'
+servers:
+  dev:
+    description: The development websocket server
+    protocol: ws
+    url: ws://localhost
+components:
+  schemas:
+    addressbook:
+      properties:
+        address_key:
+          description: A unique identifier for an addressbook entry.
+          expose: false
+          schema:
+            type: string
+        addrtype:
+          description: The address type, e.g. work or home
+          enum:
+          - work
+          - home
+          type: string
+        city:
+          description: The city of this address
+          type: string
+        country:
+          description: The country of this address
+          type: string
+        is_valid:
+          description: Address is valid or not
+          type: boolean
+        people:
+          description: A list of people's names living there
+          items:
+            type: string
+          type: array
+        person:
+          description: This is a person object that lives at this address.
+          schema:
+            items:
+              properties:
+                age:
+                  description: The person's age
+                  type: integer
+                first_name:
+                  description: The person's first name
+                  type: string
+                hobbies:
+                  description: The person's hobbies
+                  items:
+                    type: string
+                  type: array
+                last_name:
+                  description: The person's last name
+                  type: string
+                timezone:
+                  default: UTC
+                  description: The person's timezone (e.g. UTC, America/New_York)
+                  type: string
+                uuid:
+                  description: A UUID associated to this person
+                  expose: false
+                  schema:
+                    type: string
+              type: object
+            key:
+              description: A UUID associated to this person
+              name: uuid
+              schema:
+                type: string
+            query_params:
+            - description: Filter by last name
+              methods:
+              - get
+              name: last_name
+              schema:
+                type: string
+            type: array
+        state:
+          description: The state of this address
+          type: string
+        street:
+          description: The street and civic number of this address
+          type: string
+      required:
+      - addrtype
+      - street
+      - city
+      - state
+      - country
+      type: object
+    person:
+      properties:
+        age:
+          description: The person's age
+          type: integer
+        first_name:
+          description: The person's first name
+          type: string
+        hobbies:
+          description: The person's hobbies
+          items:
+            type: string
+          type: array
+        last_name:
+          description: The person's last name
+          type: string
+        timezone:
+          default: UTC
+          description: The person's timezone (e.g. UTC, America/New_York)
+          type: string
+        uuid:
+          description: A UUID associated to this person
+          expose: false
+          schema:
+            type: string
+      type: object
+    persons:
+      properties:
+        age:
+          description: The person's age
+          type: integer
+        first_name:
+          description: The person's first name
+          type: string
+        hobbies:
+          description: The person's hobbies
+          items:
+            type: string
+          type: array
+        last_name:
+          description: The person's last name
+          type: string
+        timezone:
+          default: UTC
+          description: The person's timezone (e.g. UTC, America/New_York)
+          type: string
+        uuid:
+          description: A UUID associated to this person
+          expose: false
+          schema:
+            type: string
+      type: object
+    postal_codes:
+      properties:
+        name:
+          description: The postal code's name/id
+          type: string
+        uuid:
+          description: A UUID associated to this postal code
+          expose: false
+          schema:
+            type: string
+      type: object
+channels:
+  /addressbook:
+    description: Channel for /addressbook
+    parameters: {}
+    publish:
+      bindings:
+        ws:
+          method: post
+          query:
+            properties:
+              city:
+                description: Filter by city name
+                type: string
+              limit:
+                description: Limit the number of responses back
+                type: integer
+              offset:
+                description: The offset to start returning resources
+                type: integer
+            required: []
+            type: object
+      description: Publish to /addressbook
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook'
+      operationId: addressbook_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query:
+            properties:
+              city:
+                description: Filter by city name
+                type: string
+              limit:
+                description: Limit the number of responses back
+                type: integer
+              offset:
+                description: The offset to start returning resources
+                type: integer
+            required: []
+            type: object
+      description: Subscribe from /addressbook
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          items:
+            $ref: '#/components/schemas/addressbook'
+          type: array
+      operationId: addressbook_subscribe
+      tags:
+      - name: addressbook
+  /addressbook/{address_key}:
+    description: Channel for /addressbook/{address_key}
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: &id001
+          type: string
+    publish:
+      bindings:
+        ws:
+          method: post
+          query:
+            properties:
+              city:
+                description: Filter by city name
+                type: string
+              limit:
+                description: Limit the number of responses back
+                type: integer
+              offset:
+                description: The offset to start returning resources
+                type: integer
+            required: []
+            type: object
+      description: Publish to /addressbook/{address_key}
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook'
+      operationId: addressbook_address_key_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query:
+            properties:
+              city:
+                description: Filter by city name
+                type: string
+              limit:
+                description: Limit the number of responses back
+                type: integer
+              offset:
+                description: The offset to start returning resources
+                type: integer
+            required: []
+            type: object
+      description: Subscribe from /addressbook/{address_key}
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook'
+      operationId: addressbook_address_key_subscribe
+      tags:
+      - name: addressbook
+  /addressbook/{address_key}/addrtype:
+    description: Channel for /addressbook/{address_key}/addrtype
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/addrtype
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/addrtype'
+      operationId: addressbook_address_key_addrtype_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/addrtype
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/addrtype'
+      operationId: addressbook_address_key_addrtype_subscribe
+      tags:
+      - name: addressbook
+  /addressbook/{address_key}/city:
+    description: Channel for /addressbook/{address_key}/city
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/city
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/city'
+      operationId: addressbook_address_key_city_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/city
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/city'
+      operationId: addressbook_address_key_city_subscribe
+      tags:
+      - name: addressbook
+  /addressbook/{address_key}/country:
+    description: Channel for /addressbook/{address_key}/country
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/country
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/country'
+      operationId: addressbook_address_key_country_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/country
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/country'
+      operationId: addressbook_address_key_country_subscribe
+      tags:
+      - name: addressbook
+  /addressbook/{address_key}/is_valid:
+    description: Channel for /addressbook/{address_key}/is_valid
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/is_valid
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/is_valid'
+      operationId: addressbook_address_key_is_valid_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/is_valid
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/is_valid'
+      operationId: addressbook_address_key_is_valid_subscribe
+      tags:
+      - name: addressbook
+  /addressbook/{address_key}/people:
+    description: Channel for /addressbook/{address_key}/people
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/people
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/people'
+      operationId: addressbook_address_key_people_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/people
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/people'
+      operationId: addressbook_address_key_people_subscribe
+      tags:
+      - name: addressbook
+  /addressbook/{address_key}/person:
+    description: Channel for /addressbook/{address_key}/person
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+    publish:
+      bindings:
+        ws:
+          method: post
+          query:
+            properties:
+              last_name:
+                description: Filter by last name
+                type: string
+              limit:
+                description: Limit the number of responses back
+                type: integer
+              offset:
+                description: The offset to start returning resources
+                type: integer
+            required: []
+            type: object
+      description: Publish to /addressbook/{address_key}/person
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person'
+      operationId: addressbook_address_key_person_publish
+      tags:
+      - name: person
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query:
+            properties:
+              last_name:
+                description: Filter by last name
+                type: string
+              limit:
+                description: Limit the number of responses back
+                type: integer
+              offset:
+                description: The offset to start returning resources
+                type: integer
+            required: []
+            type: object
+      description: Subscribe from /addressbook/{address_key}/person
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          items:
+            $ref: '#/components/schemas/person'
+          type: array
+      operationId: addressbook_address_key_person_subscribe
+      tags:
+      - name: person
+  /addressbook/{address_key}/person/{uuid}:
+    description: Channel for /addressbook/{address_key}/person/{uuid}
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+      uuid:
+        description: A UUID associated to this person
+        schema: &id002
+          type: string
+    publish:
+      bindings:
+        ws:
+          method: post
+          query:
+            properties:
+              last_name:
+                description: Filter by last name
+                type: string
+              limit:
+                description: Limit the number of responses back
+                type: integer
+              offset:
+                description: The offset to start returning resources
+                type: integer
+            required: []
+            type: object
+      description: Publish to /addressbook/{address_key}/person/{uuid}
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person'
+      operationId: addressbook_address_key_person_uuid_publish
+      tags:
+      - name: person
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query:
+            properties:
+              last_name:
+                description: Filter by last name
+                type: string
+              limit:
+                description: Limit the number of responses back
+                type: integer
+              offset:
+                description: The offset to start returning resources
+                type: integer
+            required: []
+            type: object
+      description: Subscribe from /addressbook/{address_key}/person/{uuid}
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person'
+      operationId: addressbook_address_key_person_uuid_subscribe
+      tags:
+      - name: person
+  /addressbook/{address_key}/person/{uuid}/age:
+    description: Channel for /addressbook/{address_key}/person/{uuid}/age
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+      uuid:
+        description: A UUID associated to this person
+        schema: *id002
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/person/{uuid}/age
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/age'
+      operationId: addressbook_address_key_person_uuid_age_publish
+      tags:
+      - name: person
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/person/{uuid}/age
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/age'
+      operationId: addressbook_address_key_person_uuid_age_subscribe
+      tags:
+      - name: person
+  /addressbook/{address_key}/person/{uuid}/first_name:
+    description: Channel for /addressbook/{address_key}/person/{uuid}/first_name
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+      uuid:
+        description: A UUID associated to this person
+        schema: *id002
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/person/{uuid}/first_name
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/first_name'
+      operationId: addressbook_address_key_person_uuid_first_name_publish
+      tags:
+      - name: person
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/person/{uuid}/first_name
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/first_name'
+      operationId: addressbook_address_key_person_uuid_first_name_subscribe
+      tags:
+      - name: person
+  /addressbook/{address_key}/person/{uuid}/hobbies:
+    description: Channel for /addressbook/{address_key}/person/{uuid}/hobbies
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+      uuid:
+        description: A UUID associated to this person
+        schema: *id002
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/person/{uuid}/hobbies
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/hobbies'
+      operationId: addressbook_address_key_person_uuid_hobbies_publish
+      tags:
+      - name: person
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/person/{uuid}/hobbies
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/hobbies'
+      operationId: addressbook_address_key_person_uuid_hobbies_subscribe
+      tags:
+      - name: person
+  /addressbook/{address_key}/person/{uuid}/last_name:
+    description: Channel for /addressbook/{address_key}/person/{uuid}/last_name
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+      uuid:
+        description: A UUID associated to this person
+        schema: *id002
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/person/{uuid}/last_name
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/last_name'
+      operationId: addressbook_address_key_person_uuid_last_name_publish
+      tags:
+      - name: person
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/person/{uuid}/last_name
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/last_name'
+      operationId: addressbook_address_key_person_uuid_last_name_subscribe
+      tags:
+      - name: person
+  /addressbook/{address_key}/person/{uuid}/timezone:
+    description: Channel for /addressbook/{address_key}/person/{uuid}/timezone
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+      uuid:
+        description: A UUID associated to this person
+        schema: *id002
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/person/{uuid}/timezone
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/timezone'
+      operationId: addressbook_address_key_person_uuid_timezone_publish
+      tags:
+      - name: person
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/person/{uuid}/timezone
+      message:
+        contentType: application/json
+        name: person
+        payload:
+          $ref: '#/components/schemas/person/properties/timezone'
+      operationId: addressbook_address_key_person_uuid_timezone_subscribe
+      tags:
+      - name: person
+  /addressbook/{address_key}/state:
+    description: Channel for /addressbook/{address_key}/state
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/state
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/state'
+      operationId: addressbook_address_key_state_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/state
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/state'
+      operationId: addressbook_address_key_state_subscribe
+      tags:
+      - name: addressbook
+  /addressbook/{address_key}/street:
+    description: Channel for /addressbook/{address_key}/street
+    parameters:
+      address_key:
+        description: A unique identifier for an addressbook entry.
+        schema: *id001
+    publish:
+      bindings:
+        ws:
+          method: post
+          query: {}
+      description: Publish to /addressbook/{address_key}/street
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/street'
+      operationId: addressbook_address_key_street_publish
+      tags:
+      - name: addressbook
+    subscribe:
+      bindings:
+        ws:
+          method: get
+          query: {}
+      description: Subscribe from /addressbook/{address_key}/street
+      message:
+        contentType: application/json
+        name: addressbook
+        payload:
+          $ref: '#/components/schemas/addressbook/properties/street'
+      operationId: addressbook_address_key_street_subscribe
+      tags:
+      - name: addressbook
+

@@ -114,10 +114,15 @@ firestone generate \
 firestone generate \
   --title 'Addressbook API' \
   --resources addressbook.yaml \
-  openapi --ui-server
+  openapi > openapi.yaml
+
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/openapi.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
 
-Navigate to `http://127.0.0.1:5000/apidocs` to interact with your API.
+Navigate to `http://localhost:8080` to interact with your API.
 
 **4. Generate client code**
 
@@ -158,25 +163,20 @@ firestone generate \
 firestone is part of the [firestoned ecosystem](https://github.com/firestoned):
 
 - **firestone** - API specification generation (you are here)
-- **firestone-lib** - Shared library for resource handling
+- **firestone-lib** - What generated Python CLIs use
 - **forevd** - Authentication proxy (mTLS, OIDC, LDAP)
 - **bindy** - Kubernetes DNS controller
 - **bindcar** - BIND9 REST API sidecar
 
 Together, they provide API-driven infrastructure management.
 
-## Installation Note
-
-> **Important:** The package name is `firestoned` (with a 'd'), not `firestone`.
-> This is because `firestone` was already taken on PyPI.
+## Installation
 
 ```bash
-# Install with pip
-pip install firestoned
-
-# Or with Poetry (recommended)
-poetry add firestoned
+brew install firestoned/tap/firestone
 ```
+
+It is one binary that needs nothing else. See [Installation](getting-started/installation/) for other ways to get it.
 
 ## Next Steps
 
@@ -189,7 +189,6 @@ poetry add firestoned
 - [Resource Schema Reference](core-concepts/resource-schema) - Complete schema documentation
 - [OpenAPI Generation](generation-guides/openapi) - Generate REST APIs
 - [CLI Generation](generation-guides/cli) - Build command-line tools
-- **[Python API Reference](api-reference)** - Complete Python API documentation for the `firestone` package
 
 **Looking for examples?**
 - [Addressbook Tutorial](examples/addressbook/) - Complete working example

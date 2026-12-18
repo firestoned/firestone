@@ -20,7 +20,7 @@ CLI commands for spec generation.
 Deep dive into Tags, Paths, and Components mapping.
 
 ### 4. [Swagger UI Integration](./swagger-ui)
-Instant visualization with `--ui-server`.
+View and try out a generated spec.
 
 ### 5. [Advanced OpenAPI Features](./advanced-features)
 Extensions (`x-`), custom response codes, and schema composition.

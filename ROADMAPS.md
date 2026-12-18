@@ -20,12 +20,12 @@ Architecturally significant work in any roadmap below still goes
 
 ## Index
 
-Statuses were verified against `main` @ `c301292` on 2026-09-16.
+01 was last verified against `main` @ `c301292` on 2026-09-16.
 
 | # | Roadmap | Status | Notes |
 |---|---|---|---|
-| [01](.github/community/01-crd-aligned-resource-schema.md) | CRD-aligned resource schema | ⛔ | Top level is a flat bag of 15 keys; `metadata` is declared in `firestone/schema/resource.yaml:12` and read by **zero** generators, though the docs and `README.md:243` both claim it feeds `info.description`. Reshape into `apiVersion`/`kind`/`metadata`/`spec`, move all prose under `metadata`, replace the overloaded `kind` with a `names` block. Blocked on an ADR for the group domain and the compatibility window |
-| [02](.github/community/02-rust-rewrite.md) | Port the CLI to Rust | ⛔ | All seven `generate` subcommands: 4,591 lines of Python across 11 modules, plus `firestone-lib`. The 4,126 lines of Jinja2 templates survive the port. Most of what firestone emits is already Rust, but the generator needs a Python toolchain and the right extras. Dependency-ordered phases — core, then openapi, then the rest — gated by a differential harness with the Python implementation as the oracle. Sequencing against 01 in its §7 |
+| [01](.github/community/01-crd-aligned-resource-schema.md) | CRD-aligned resource schema | ⛔ | Top level is a flat bag of 15 keys; `metadata` is declared in `schema/resource.yaml:12` and read by **zero** generators, though the docs and `README.md:243` both claim it feeds `info.description`. Reshape into `apiVersion`/`kind`/`metadata`/`spec`, move all prose under `metadata`, replace the overloaded `kind` with a `names` block. Blocked on an ADR for the group domain and the compatibility window |
+| [02](.github/community/02-rust-rewrite.md) | Port the CLI to Rust | ✅ | One binary with two dependencies, installed with Homebrew. Its output is compared with what `v0.11.1`, the last version in Python, generated: see `tests/golden/`. |
 
 ## Keeping this current
 

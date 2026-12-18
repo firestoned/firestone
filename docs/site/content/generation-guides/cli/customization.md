@@ -21,9 +21,9 @@ While firestone-generated CLIs work out of the box, you can customize them in se
 
 Firestone uses Jinja2 templates to generate CLI code. You can provide custom templates with `--template`.
 
-**Default templates location:**
+**Default templates**, in the [firestone repository](https://github.com/firestoned/firestone/tree/main/templates):
 ```
-firestone/firestone/schema/
+templates/
 ├── main.py.jinja2        # Single-file CLI
 └── cli_module.py.jinja2  # Module CLI
 ```
