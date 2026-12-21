@@ -1,0 +1,422 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+#
+# Pull requests, main and releases all go through the same checks, with the same binaries:
+# `build` compiles them once and every later job downloads them. A release then signs and
+# publishes what was checked.
+#
+# Steps call the Makefile and scripts/, so that all of it runs on any machine too.
+
+name: Build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # DO NOT rename: meant to be a required check, like "PR Checks Passed" below.
+  verify-commits:
+    name: Verify Signed Commits
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify commits are signed
+        uses: firestoned/github-actions/security/verify-signed-commits@f52366c4f57f0110012035ac1bcd0bee4075b3e9 # v1.4.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          verify-mode: ${{ github.event_name == 'pull_request' && 'pr' || github.event_name == 'release' && 'release' || 'push' }}
+          base-ref: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check license headers
+        uses: firestoned/github-actions/security/license-check@f52366c4f57f0110012035ac1bcd0bee4075b3e9 # v1.4.0
+        with:
+          copyright-holder: "Erick Bourgeois, firestoned"
+          license-id: "Apache-2.0"
+          # The examples are generated.
+          exclude-paths: "target/,.git/,examples/"
+
+      # The version is that of rust-toolchain.toml, which rustup reads.
+      - name: Install Rust
+        run: rustup toolchain install
+
+      - name: Cache dependencies
+        uses: firestoned/github-actions/rust/cache-cargo@f52366c4f57f0110012035ac1bcd0bee4075b3e9 # v1.4.0
+
+      - name: Formatting, clippy and shellcheck
+        run: make lint
+
+  build:
+    name: Build - ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # musl: the binary needs nothing of the system it runs on.
+          - { name: linux-amd64, os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { name: macos-amd64, os: macos-latest, target: x86_64-apple-darwin }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: windows-amd64, os: windows-latest, target: x86_64-pc-windows-msvc, suffix: .exe }
+    defaults:
+      run:
+        shell: bash # on windows too
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag is the version in Cargo.toml
+        if: github.event_name == 'release'
+        run: scripts/release.sh check-version "${GITHUB_REF_NAME}"
+
+      - name: Install Rust
+        run: rustup toolchain install && rustup target add "${TARGET}"
+
+      - name: Cache dependencies
+        uses: firestoned/github-actions/rust/cache-cargo@f52366c4f57f0110012035ac1bcd0bee4075b3e9 # v1.4.0
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --locked --release --target "${TARGET}"
+
+      # In the profile and for the target that is shipped.
+      - name: Test
+        run: cargo test --locked --release --target "${TARGET}"
+
+      - name: Package
+        env:
+          BINARY: target/${{ matrix.target }}/release/firestone${{ matrix.suffix }}
+          NAME: firestone-${{ matrix.name }}
+        run: scripts/release.sh tarball "${BINARY}" "${NAME}" dist
+
+      - name: Upload the tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firestone-${{ matrix.name }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  # What firestone generates has to compile and to work, not just to look as it did.
+  generated:
+    name: Generated code - ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    needs: [build]
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [python, validations, server, shapes, examples]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download firestone
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firestone-linux-amd64
+          path: dist
+
+      - name: Unpack firestone
+        run: tar -xzf dist/firestone-linux-amd64.tar.gz -C dist firestone
+
+      - name: Set up Python
+        if: matrix.part == 'python'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Run the generated python
+        if: matrix.part == 'python'
+        run: make verify-python FIRESTONE="${PWD}/dist/firestone"
+
+      - name: Install openapi-generator
+        if: matrix.part == 'server' || matrix.part == 'shapes'
+        run: npm ci
+
+      - name: Compile and test the generated rust
+        if: matrix.part != 'python'
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          rustup component add rustfmt clippy
+          make verify-rust PARTS="${PART}" FIRESTONE="${PWD}/dist/firestone"
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install && rustup component add llvm-tools
+
+      - name: Cache dependencies
+        uses: firestoned/github-actions/rust/cache-cargo@f52366c4f57f0110012035ac1bcd0bee4075b3e9 # v1.4.0
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Measure, and compare with the minimum
+        run: make coverage
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: target/coverage/
+          retention-days: 14
+
+  sbom:
+    name: SBOMs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install
+
+      - name: Install cargo-cyclonedx
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: cargo-cyclonedx@0.5.9
+
+      # Cargo's metadata is enough, so all platforms are done here.
+      - name: Generate and check
+        run: make sbom
+
+      - name: Upload the SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sboms
+          path: sbom/*.cdx.json
+          if-no-files-found: error
+          retention-days: 7
+
+  security:
+    name: Security
+    uses: ./.github/workflows/security-scan.yaml
+
+  # One check to require, whatever the jobs above are called.
+  # DO NOT rename: see "Verify Signed Commits".
+  ci-gate:
+    name: PR Checks Passed
+    runs-on: ubuntu-latest
+    needs: [verify-commits, lint, build, generated, coverage, sbom, security]
+    if: always()
+    steps:
+      - name: Fail unless every job succeeded
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        env:
+          RESULTS: ${{ join(needs.*.result, ', ') }}
+        run: |
+          echo "Not every job succeeded: ${RESULTS}"
+          exit 1
+
+  # ── Releases only ─────────────────────────────────────────────────────────
+
+  sign:
+    name: Sign - ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    needs: [ci-gate]
+    permissions:
+      contents: read
+      id-token: write # sign without a key
+      attestations: write # the SBOM
+    strategy:
+      matrix:
+        name: [linux-amd64, linux-arm64, macos-amd64, macos-arm64, windows-amd64]
+    steps:
+      - name: Download the tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firestone-${{ matrix.name }}
+          path: dist
+
+      - name: Download the SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sboms
+          path: sbom
+
+      - name: Sign the tarball
+        uses: firestoned/github-actions/security/cosign-sign@f52366c4f57f0110012035ac1bcd0bee4075b3e9 # v1.4.0
+        with:
+          artifact-path: dist/firestone-${{ matrix.name }}.tar.gz
+
+      - name: Attest what is in it
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: dist/firestone-${{ matrix.name }}.tar.gz
+          sbom-path: sbom/firestone-${{ matrix.name }}.cdx.json
+
+      - name: Upload the signature
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signature-${{ matrix.name }}
+          path: dist/*.bundle
+          if-no-files-found: error
+
+  assemble:
+    name: Assemble the Release
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    needs: [sign]
+    outputs:
+      hashes: ${{ steps.files.outputs.hashes }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the tarballs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: firestone-*
+          path: dist
+          merge-multiple: true
+
+      - name: Download the SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sboms
+          path: dist
+
+      - name: Write the checksums and the Homebrew formula
+        id: files
+        run: |
+          scripts/release.sh checksums dist
+          echo "hashes=$(base64 -w0 < dist/checksums.sha256)" >> "${GITHUB_OUTPUT}"
+          scripts/release.sh formula "${GITHUB_REF_NAME}" dist/checksums.sha256 > dist/firestone.rb
+
+      - name: Download the signatures
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: signature-*
+          path: dist
+          merge-multiple: true
+
+      - name: Upload the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+  provenance:
+    name: SLSA Provenance
+    if: github.event_name == 'release'
+    needs: [assemble]
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+    # The generator verifies its own tag, so it cannot be pinned by commit.
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
+    with:
+      base64-subjects: ${{ needs.assemble.outputs.hashes }}
+      upload-assets: true
+      provenance-name: firestone.intoto.jsonl
+
+  publish:
+    name: Publish the Release Files
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    needs: [assemble, provenance]
+    permissions:
+      contents: write
+    steps:
+      - name: Download the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+
+      - name: Add them to the release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
+
+  homebrew:
+    name: Update the Homebrew Tap
+    runs-on: ubuntu-latest
+    # A pre-release is not for everyone who runs `brew upgrade`.
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs: [publish]
+    env:
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+    steps:
+      - name: Look for the token
+        id: token
+        run: |
+          if [ -n "${TAP_TOKEN}" ]; then
+            echo "found=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::warning::HOMEBREW_TAP_TOKEN is not set, so the tap still has the previous version. firestone.rb is with the release files."
+          fi
+
+      - name: Checkout code
+        if: steps.token.outputs.found
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the formula
+        if: steps.token.outputs.found
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+
+      - name: Commit the formula
+        if: steps.token.outputs.found
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: scripts/release.sh publish-formula "${GITHUB_REF_NAME}" dist/firestone.rb

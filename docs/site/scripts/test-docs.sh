@@ -1,4 +1,7 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
 set -e
 
 # Configuration
@@ -37,18 +40,9 @@ if ! command -v zola &> /dev/null; then
     exit 1
 fi
 
-echo "  Running 'zola check'..."
-# Note: We allow external link failures here since Lychee handles those better
-# with retries and timeout management. Only fail if internal links are broken.
-if zola check 2>&1 | tee /tmp/zola-check.log; then
-    echo "  ✅ Internal links and anchors valid."
-elif grep -q "Successfully checked.*internal link" /tmp/zola-check.log; then
-    echo "  ⚠️  External link timeouts detected (will be checked by Lychee)"
-    echo "  ✅ Internal links and anchors valid."
-else
-    echo "  ❌ 'zola check' failed with internal link errors."
-    exit 1
-fi
+# `zola check` has no way to leave out external links, which fail now and then. The build
+# below fails for broken internal links too, and Lychee does external ones, with retries.
+zola --version
 
 # ---------------------------------------------------------
 # 2. Build Verification
@@ -108,7 +102,7 @@ echo "👀 Phase 4: Content Smoke Tests"
 required_pages=(
     "public/index.html"
     "public/getting-started/index.html"
-    "public/api-reference/index.html"
+    "public/reference/index.html"
     "public/404.html"
 )
 

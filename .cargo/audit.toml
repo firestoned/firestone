@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+# cargo-audit, in CI through firestoned/github-actions/rust/security-scan.
+
+[advisories]
+ignore = []
+informational_warnings = ["unmaintained", "unsound", "notice"]

@@ -156,12 +156,14 @@ openapi-generator generate \
 View in Swagger UI:
 
 ```bash
-# Built-in server
 firestone generate \
     --resources book.yaml \
-    openapi \
-    --ui-server
-# Opens at http://127.0.0.1:5000/apidocs
+    openapi > openapi.yaml
+
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/openapi.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
 
 Or import into:

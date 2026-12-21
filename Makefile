@@ -1,13 +1,23 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
 CP := $(shell which cp)
 DIRNAME := $(shell which dirname)
 MKDIR := $(shell which mkdir)
-RM := $(shell which RM)
 
-CLIENT_OUTDIR := $(shell mktemp -d)
-SERVER_CLIENT_OUTDIR := $(shell mktemp -d)
-# brew installs it as openapi-generator, the npm wrapper as openapi-generator-cli.
-OPENAPI_GEN := $(shell which openapi-generator || which openapi-generator-cli)
-FIRESTONE := $(shell which firestone)
+# Not made until a target needs one.
+CLIENT_OUTDIR = $(eval CLIENT_OUTDIR := $(shell mktemp -d))$(CLIENT_OUTDIR)
+SERVER_CLIENT_OUTDIR = $(eval SERVER_CLIENT_OUTDIR := $(shell mktemp -d))$(SERVER_CLIENT_OUTDIR)
+
+# `npm ci` installs the version CI uses. Otherwise brew installs it as openapi-generator,
+# and the npm wrapper as openapi-generator-cli.
+export PATH := $(CURDIR)/node_modules/.bin:$(PATH)
+OPENAPI_GEN = $(shell PATH="$(PATH)" command -v openapi-generator-cli || PATH="$(PATH)" command -v openapi-generator)
+
+# The binary that the gen- and verify- targets use. It is built if it is this one.
+BINARY := $(CURDIR)/target/release/firestone
+FIRESTONE ?= $(BINARY)
+VENV := .venv
 
 ADDRESSBOOK_DIR := examples/addressbook
 SERVER_RS_DIR := examples/addressbook/server-rs
@@ -19,19 +29,129 @@ CLIENT_PKG := addressbook.client
 MAIN_FILE := ${ADDRESSBOOK_DIR}/main.py
 STREAMLIT_FILE := ${ADDRESSBOOK_DIR}/addressbook/webui/pages.py
 
-.PHONY: gen-openapi gen-server gen-server-rust gen-client gen-cli gen-validations gen-validations-rust verify-rust
+# The least that `make coverage` accepts, in percent.
+COVERAGE_LINES := 97
+COVERAGE_FUNCTIONS := 96
+COVERAGE_DIR := target/coverage
 
-help:
-	@echo "gen-openapi: Generate OpenAPI file from resources."
-	@echo "gen-server: Generate FastAPI server code."
-	@echo "gen-server-rust: Generate the axum server and its implementation."
-	@echo "gen-client: Generate Python client code."
-	@echo "gen-cli: Generate CRUD Python (Click-based) CLI."
-	@echo "gen-validations: Generate the python server side validation package."
-	@echo "gen-validations-rust: Generate the rust server side validation package."
-	@echo "verify-rust: Type check firestone's generated rust."
+GITLEAKS_VERSION := 8.21.2
+SEMGREP_VERSION := 1.154.0
+PAGEFIND_VERSION := 1.1.0
+PLATFORMS := linux-amd64=x86_64-unknown-linux-musl linux-arm64=aarch64-unknown-linux-musl \
+	macos-amd64=x86_64-apple-darwin macos-arm64=aarch64-apple-darwin \
+	windows-amd64=x86_64-pc-windows-msvc
 
-gen-openapi: ${FIRESTONE}
+.DEFAULT_GOAL := help
+.PHONY: help build test lint format coverage golden check \
+	verify-rust verify-python python-lock \
+	cargo-deny cargo-audit cargo-machete gitleaks semgrep security sbom \
+	docs docs-index clean \
+	gen-openapi gen-server gen-server-rust gen-client gen-cli gen-streamlit \
+	gen-validations gen-validations-rust
+
+help: ## Show this help
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+# ── Firestone ────────────────────────────────────────────────────────────────
+
+$(BINARY): $(shell find src templates schema -type f) Cargo.toml Cargo.lock
+	cargo build --locked --release
+	@touch $@
+
+build: $(BINARY) ## Build the binary, as target/release/firestone
+
+test: ## Run the unit, golden and command line tests
+	cargo test --locked
+
+format: ## Format the code
+	cargo fmt
+
+lint: ## Check formatting, clippy and shellcheck; warnings are errors
+	cargo fmt -- --check
+	cargo clippy --locked --all-targets -- -D warnings
+	shellcheck scripts/*.sh test/rust/verify.sh
+
+golden: ## Accept what is generated now as what the golden tests expect
+	UPDATE_GOLDEN=1 cargo test --locked --test golden
+
+coverage: ## Measure test coverage, and fail if it is below the minimum
+	@mkdir -p $(COVERAGE_DIR)
+	cargo llvm-cov --locked --no-report
+	cargo llvm-cov report --html --output-dir $(COVERAGE_DIR)
+	cargo llvm-cov report --json --summary-only --output-path $(COVERAGE_DIR)/summary.json
+	cargo llvm-cov report --summary-only --show-missing-lines > $(COVERAGE_DIR)/uncovered.txt
+	@scripts/coverage-summary.sh $(COVERAGE_DIR)/summary.json Coverage $(COVERAGE_DIR)/uncovered.txt
+	cargo llvm-cov report --summary-only --fail-under-lines $(COVERAGE_LINES) \
+		--fail-under-functions $(COVERAGE_FUNCTIONS) > /dev/null
+
+check: lint test security ## What to run before pushing
+
+# ── Generated code ───────────────────────────────────────────────────────────
+
+# Any of: validations server shapes examples. All of them if there are none.
+PARTS ?=
+
+verify-rust: ${FIRESTONE} ## Compile, lint and test generated rust (PARTS="server shapes" for some)
+	FIRESTONE=${FIRESTONE} test/rust/verify.sh $(PARTS)
+
+verify-python: ${FIRESTONE} ${VENV} ## Run generated python
+	FIRESTONE=${FIRESTONE} ${VENV}/bin/pytest -q test/python
+
+${VENV}: test/python/requirements.txt
+	python3 -m venv $@
+	$@/bin/pip install --quiet --require-hashes -r $<
+	@touch $@
+
+python-lock: ## Update test/python/requirements.txt from requirements.in
+	uv pip compile --universal --python-version 3.12 --generate-hashes --no-emit-index-url \
+		-o test/python/requirements.txt test/python/requirements.in
+
+# ── Supply chain ─────────────────────────────────────────────────────────────
+
+security: cargo-deny cargo-audit cargo-machete gitleaks semgrep ## Run every security check
+
+cargo-deny: ## Check advisories, licenses and sources of dependencies
+	cargo deny check # reads .cargo/deny.toml
+
+cargo-audit: ## Check dependencies against the RustSec advisories
+	cargo audit --deny warnings
+
+cargo-machete: ## Look for unused dependencies
+	cargo machete --skip ./examples
+
+# Downloaded, and compared with its published checksum, if it is not installed.
+gitleaks: ## Look for secrets in the repository and its history
+	scripts/gitleaks.sh $(GITLEAKS_VERSION) detect --source . --redact --no-banner
+
+semgrep: ## Run static analysis
+	$(if $(shell command -v uvx),uvx,pipx run) semgrep==$(SEMGREP_VERSION) scan --config=p/rust \
+		--severity=ERROR --severity=WARNING --error --metrics=off src
+
+sbom: ## Write and check the SBOM of every platform, in sbom/
+	@mkdir -p sbom
+	@set -e; for platform in $(PLATFORMS); do \
+		file="sbom/firestone-$${platform%%=*}.cdx.json"; \
+		cargo cyclonedx --all --describe crate --target "$${platform#*=}" --spec-version 1.5 --format json; \
+		mv firestone.cdx.json "$$file"; \
+		scripts/sbom.sh annotate "$$file"; \
+		scripts/sbom.sh check "$$file"; \
+	done
+
+# ── Documentation ────────────────────────────────────────────────────────────
+
+docs: ## Check and build the documentation site, with Zola 0.19
+	SKIP_LYCHEE=true docs/site/scripts/test-docs.sh
+
+docs-index: ## Index the built site for its search
+	npx --yes pagefind@$(PAGEFIND_VERSION) --site docs/site/public
+
+clean: ## Remove what was built
+	cargo clean
+	rm -rf sbom dist docs/site/public
+
+# ── The addressbook example ──────────────────────────────────────────────────
+
+gen-openapi: ${FIRESTONE} ## Write the OpenAPI document of the example
 	${FIRESTONE} generate \
 		--title 'Example person and addressbook API' \
 		--description 'Example person and addressbook API' \
@@ -42,7 +162,7 @@ gen-openapi: ${FIRESTONE}
 		> ${OPENAPI_DOC}
 
 gen-server: $(OPENAPI_GEN) \
-			${OPENAPI_DOC}
+			${OPENAPI_DOC} ## Generate the FastAPI server of the example
 	${OPENAPI_GEN} generate \
 		-i ${OPENAPI_DOC} \
 		-g python-fastapi \
@@ -63,7 +183,7 @@ gen-server: $(OPENAPI_GEN) \
 	${CP} -rv ${SERVER_CLIENT_OUTDIR}/src/addressbook/apis/* ${ADDRESSBOOK_DIR}/addressbook/apis
 
 gen-client: $(OPENAPI_GEN) \
-			${ADDRESSBOOK_DIR}/addressbook/apis
+			${ADDRESSBOOK_DIR}/addressbook/apis ## Generate the python client of the example
 	${OPENAPI_GEN} generate \
 		-i ${OPENAPI_DOC} \
 		-g python \
@@ -74,7 +194,7 @@ gen-client: $(OPENAPI_GEN) \
 	@echo "Copying client files from ${CLIENT_OUTDIR} to project"
 	${CP} -rv ${CLIENT_OUTDIR}/addressbook/* ${ADDRESSBOOK_DIR}/addressbook
 
-gen-validations: ${FIRESTONE}
+gen-validations: ${FIRESTONE} ## Generate the python validation package of the example
 	${FIRESTONE} generate \
 		--title 'Example person and addressbook API' \
 		--description 'Example person and addressbook API' \
@@ -83,7 +203,7 @@ gen-validations: ${FIRESTONE}
 		 validations \
 		 --output-dir ${ADDRESSBOOK_DIR}/addressbook/validation
 
-gen-server-rust: ${OPENAPI_GEN} ${FIRESTONE} gen-openapi
+gen-server-rust: ${OPENAPI_GEN} ${FIRESTONE} gen-openapi ## Generate the axum server of the example, and its implementation
 	@echo "Generating the axum server from the OpenAPI document"
 	${OPENAPI_GEN} generate \
 		-i ${OPENAPI_DOC} \
@@ -109,7 +229,7 @@ gen-server-rust: ${OPENAPI_GEN} ${FIRESTONE} gen-openapi
 	@echo "Formatting"
 	cd ${SERVER_RS_DIR} && cargo fmt --all
 
-gen-validations-rust: ${FIRESTONE}
+gen-validations-rust: ${FIRESTONE} ## Generate the rust validation package of the example
 	${FIRESTONE} generate \
 		--title 'Example person and addressbook API' \
 		--description 'Example person and addressbook API' \
@@ -119,10 +239,7 @@ gen-validations-rust: ${FIRESTONE}
 		 --language rust \
 		 --output-dir ${ADDRESSBOOK_DIR}/validation-rs/src/validation
 
-verify-rust: ${FIRESTONE}
-	FIRESTONE=${FIRESTONE} test/rust/verify.sh
-
-gen-cli: $(FIRESTONE)
+gen-cli: $(FIRESTONE) ${VENV} ## Generate the python CLI of the example
 	@echo "Creating directory for ${MAIN_FILE}"
 	${MKDIR} -pv $(shell ${DIRNAME} ${MAIN_FILE})
 
@@ -147,9 +264,9 @@ gen-cli: $(FIRESTONE)
 		 --as-modules
 
 	@echo "Formatting the generated CLI"
-	black ${MAIN_FILE} ${ADDRESSBOOK_DIR}/addressbook/cli
+	${VENV}/bin/black --line-length 100 ${MAIN_FILE} ${ADDRESSBOOK_DIR}/addressbook/cli
 
-gen-streamlit: $(FIRESTONE)
+gen-streamlit: $(FIRESTONE) ## Generate the streamlit pages of the example
 	@echo "Creating directory for ${STREAMLIT_FILE}"
 	${MKDIR} -pv $(shell ${DIRNAME} ${STREAMLIT_FILE})
 

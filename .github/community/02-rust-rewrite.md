@@ -11,9 +11,18 @@
 > `pyproject.toml` and `poetry.lock` are deleted and the release pipeline
 > ships binaries.
 
-> **Status:** ⛔ Not started. Analysis verified against `main` @ `c301292`
-> plus the uncommitted `validations` / `server_rust` work in the tree on
-> 2026-09-16.
+> **Status:** ✅ Done, in version 0.12.0. What follows is the plan as it was
+> written, against `main` @ `c301292` on 2026-09-16. What was done differently:
+>
+> - One crate, not seven: nothing but the binary uses the parts.
+> - One pull request, not phases. The Python implementation stays available as
+>   tag `v0.11.1`, and what it generated is kept in `tests/golden/`.
+> - No formatting re-baseline. Output is the same byte for byte, as firestone
+>   writes YAML and JSON itself.
+> - Two dependencies, `minijinja` and `saphyr-parser`. The command line,
+>   validation against the schema and the writers are firestone's own. See
+>   `.claude/rules/dependencies.md`.
+> - `openapi --ui-server` was dropped, and so was the PyPI package.
 
 ---
 
@@ -23,15 +32,15 @@ The whole CLI. Seven subcommands across eleven modules:
 
 | Module | Lines | Subcommand |
 |---|---|---|
-| [`spec/openapi.py`](../../firestone/spec/openapi.py) | 725 | `generate openapi` |
-| [`spec/asyncapi.py`](../../firestone/spec/asyncapi.py) | 477 | `generate asyncapi` |
-| [`spec/cli.py`](../../firestone/spec/cli.py) | 378 | `generate cli -l python` |
-| [`spec/cli_rust.py`](../../firestone/spec/cli_rust.py) | 912 | `generate cli -l rust` |
-| [`spec/streamlit.py`](../../firestone/spec/streamlit.py) | 364 | `generate streamlit` |
-| [`spec/validations.py`](../../firestone/spec/validations.py) | 654 | `generate validations` + the `x-firestone-validations` the OpenAPI document carries |
-| [`spec/server_rust.py`](../../firestone/spec/server_rust.py) | 504 | `generate server` |
-| [`spec/_base.py`](../../firestone/spec/_base.py) | 61 | Jinja env, `yaml_pretty`, `pascal`, `to_singular`, `get_opid` |
-| [`__main__.py`](../../firestone/__main__.py) | 495 | The click surface, resource loading, validation |
+| [`spec/openapi.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/openapi.py) | 725 | `generate openapi` |
+| [`spec/asyncapi.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/asyncapi.py) | 477 | `generate asyncapi` |
+| [`spec/cli.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/cli.py) | 378 | `generate cli -l python` |
+| [`spec/cli_rust.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/cli_rust.py) | 912 | `generate cli -l rust` |
+| [`spec/streamlit.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/streamlit.py) | 364 | `generate streamlit` |
+| [`spec/validations.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/validations.py) | 654 | `generate validations` + the `x-firestone-validations` the OpenAPI document carries |
+| [`spec/server_rust.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/server_rust.py) | 504 | `generate server` |
+| [`spec/_base.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/_base.py) | 61 | Jinja env, `yaml_pretty`, `pascal`, `to_singular`, `get_opid` |
+| [`__main__.py`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/__main__.py) | 495 | The click surface, resource loading, validation |
 | `spec/__init__.py` | 21 | — |
 | `firestone-lib` | 6 symbols | `init_logging`, `PathList`, `AnyDict`, `get_resource_schema`, `validate`, `utils` |
 
@@ -136,7 +145,7 @@ carries PyYAML's choices:
 ```
 
 - **Keys are sorted.** `yaml.dump(data, indent=2)` in
-  [`_base.py:23`](../../firestone/spec/_base.py) defaults to `sort_keys=True`
+  [`_base.py:23`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/_base.py) defaults to `sort_keys=True`
   — that is why `CreateAddressbook` / `CreatePerson` / `CreatePostal_code`
   come out alphabetically rather than in resource order.
 - **Sequences are not indented** relative to their parent key. Rust YAML

@@ -1,0 +1,15 @@
+# Every way firestone is run on a set of resources. `@` is the output directory.
+openapi: openapi
+openapi_options: openapi --prefix /api --version 3.1.0
+asyncapi: asyncapi
+cli_python: cli --pkg my.pkg --client-pkg my.client
+cli_python_modules: cli --pkg my.pkg --client-pkg my.client --as-modules -o @
+cli_rust: cli --pkg my.pkg --client-pkg my.client -l rust
+cli_rust_modules: cli --pkg my.pkg --client-pkg my.client -l rust --as-modules -o @
+streamlit: streamlit --backend-url http://localhost -C {"addressbook":["street","city"]}
+streamlit_modules: streamlit --as-modules -o @
+validations_python: validations -o @
+validations_python_untested: validations -o @ --no-tests
+validations_rust: validations -o @ -l rust
+server: server -o @
+server_options: server -o @ --no-validations --pkg my_server --api-pkg my_api

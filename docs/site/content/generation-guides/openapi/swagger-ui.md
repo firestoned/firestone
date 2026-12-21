@@ -2,22 +2,25 @@
 title = "Visualizing with Swagger UI"
 linkTitle = "Swagger UI"
 weight = 4
-description = "Instant API visualization using Firestone's built-in Swagger UI server."
+description = "View a generated spec with Swagger UI."
 +++
 
-## Instant Visualization
+## Viewing a Spec
 
-Firestone provides a built-in, zero-config way to visualize your API using [Swagger UI](https://swagger.io/tools/swagger-ui/). This is perfect for local development and rapid prototyping.
+Generate the spec, and serve it with the [Swagger UI](https://swagger.io/tools/swagger-ui/) image:
 
-**Command:**
 ```bash
-firestone generate --resources users.yaml openapi --ui-server
+firestone generate --resources users.yaml \
+    --title "Users" --description "Our users" --version 1.0 \
+    openapi > openapi.yaml
+
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/openapi.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
 
-**What Happens:**
-1.  Firestone generates the OpenAPI spec in memory.
-2.  It launches a local web server (default: `http://127.0.0.1:8080`).
-3.  It serves a pre-configured Swagger UI instance pointed at your generated spec.
+Then open `http://localhost:8080`.
 
 ## Hosting Swagger UI in Production
 

@@ -38,7 +38,7 @@ the envelope identifies the *document*, `metadata` describes it to humans, and
 ### 1.1 Concrete problems
 
 **`metadata` is dead weight.** It is declared in
-[`firestone/schema/resource.yaml:12`](../../firestone/schema/resource.yaml)
+[`firestone/schema/resource.yaml:12`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/schema/resource.yaml)
 with `name` and `description`, it appears in all four example resources —
 and **no generator reads it**. Confirmed by grep across `firestone/spec/` and
 `firestone/schema/*.jinja2`: zero hits.
@@ -47,8 +47,8 @@ Worse, [`docs/…/resource-schema/metadata.md`](../../docs/site/content/core-con
 documents a pipeline that does not exist — it claims `metadata.description`
 becomes OpenAPI `info.description`. In reality `info.description` comes from
 the **required** CLI flag `--description`
-([`firestone/__main__.py:35`](../../firestone/__main__.py) →
-[`openapi.jinja2:4`](../../firestone/schema/openapi.jinja2)). The document
+([`firestone/__main__.py:35`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/__main__.py) →
+[`openapi.jinja2:4`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/schema/openapi.jinja2)). The document
 that should own the prose cannot supply it. `README.md:243` repeats the claim
 ("rendered in generated documentation, UI titles, and CLI help").
 
@@ -63,7 +63,7 @@ before emitting components:
 
 **`kind` is overloaded four ways.** It is the plural URL segment, the OpenAPI
 tag, the generated module name, and the input to
-`spec_base.to_singular()` ([`_base.py:33`](../../firestone/spec/_base.py)) for
+`spec_base.to_singular()` ([`_base.py:33`](https://github.com/firestoned/firestone/blob/v0.11.1/firestone/spec/_base.py)) for
 component names. `singular:` (#85) and `plural:` (#89) were added as escape
 hatches when the derivation guessed wrong. A CRD says this directly:
 

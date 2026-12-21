@@ -26,4 +26,4 @@ Workflows for using `openapi-generator` with Firestone outputs.
 Using the official Docker image for consistent builds.
 
 ### 6. [Swagger UI Server](./swagger-ui-server)
-Operational tips for the built-in `--ui-server`.
+View and try out a generated spec.

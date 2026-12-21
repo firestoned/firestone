@@ -1,0 +1,7 @@
+# Copyright (c) 2026 Erick Bourgeois, firestoned
+# SPDX-License-Identifier: Apache-2.0
+
+edition = "2024"
+style_edition = "2024"
+max_width = 100
+use_field_init_shorthand = true

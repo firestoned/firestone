@@ -41,7 +41,7 @@ We'll build an addressbook system with three resources:
 
 ```bash
 # Ensure firestone is installed
-poetry add firestoned
+brew install firestoned/tap/firestone
 
 # Install openapi-generator for client generation
 # macOS: brew install openapi-generator
@@ -484,7 +484,7 @@ You'll see:
 
 ## Step 6: Test with Swagger UI
 
-Firestone includes a built-in Swagger UI server:
+View the spec with Swagger UI's image:
 
 ```bash
 firestone generate \
@@ -492,19 +492,17 @@ firestone generate \
     --description "Contact management system" \
     --version "1.0.0" \
     --resources resources/addressbook.yaml,resources/person.yaml,resources/postal_codes.yaml \
-    openapi \
-    --ui-server
-```
+    openapi > openapi.yaml
 
-**Output:**
-```
- * Serving Flask app 'firestone_lib.ui_server'
- * Running on http://127.0.0.1:5000
+docker run --rm -p 8080:8080 \
+    -e SWAGGER_JSON=/spec/openapi.yaml \
+    -v "$PWD:/spec" \
+    swaggerapi/swagger-ui
 ```
 
 Open your browser to:
 ```
-http://127.0.0.1:5000/apidocs
+http://localhost:8080
 ```
 
 **Try it out:**
