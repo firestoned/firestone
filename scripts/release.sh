@@ -86,7 +86,6 @@ formula() {
 class Firestone < Formula
   desc "Generate API specifications, clients and servers from resource schemas"
   homepage "https://firestoned.github.io/firestone/"
-  version "${version}"
   license "Apache-2.0"
 
   on_macos do
