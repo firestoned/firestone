@@ -26,6 +26,7 @@
    `docs/site/content/changelog.md`.
 2. Publish a GitHub release with the tag `v<version>`. `build.yaml` fails if they differ.
 
-It then attaches a tarball for every platform, signatures, SBOMs, provenance, checksums
-and a Homebrew formula. With the secret `HOMEBREW_TAP_TOKEN`, a token that can write to
-`firestoned/homebrew-tap`, it also updates the tap. Without it, it warns.
+It then attaches a tarball for every platform, signatures, SBOMs, provenance and
+checksums. `firestoned/homebrew-tap` takes the new version and the checksums from the
+release within an hour, or right away with `gh workflow run update.yaml -R
+firestoned/homebrew-tap`. No token of this repository can write to the tap.
