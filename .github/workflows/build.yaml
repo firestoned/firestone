@@ -328,12 +328,11 @@ jobs:
           name: sboms
           path: dist
 
-      - name: Write the checksums and the Homebrew formula
+      - name: Write the checksums
         id: files
         run: |
           scripts/release.sh checksums dist
           echo "hashes=$(base64 -w0 < dist/checksums.sha256)" >> "${GITHUB_OUTPUT}"
-          scripts/release.sh formula "${GITHUB_REF_NAME}" dist/checksums.sha256 > dist/firestone.rb
 
       - name: Download the signatures
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -383,40 +382,3 @@ jobs:
         with:
           files: dist/*
           fail_on_unmatched_files: true
-
-  homebrew:
-    name: Update the Homebrew Tap
-    runs-on: ubuntu-latest
-    # A pre-release is not for everyone who runs `brew upgrade`.
-    if: github.event_name == 'release' && !github.event.release.prerelease
-    needs: [publish]
-    env:
-      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-    steps:
-      - name: Look for the token
-        id: token
-        run: |
-          if [ -n "${TAP_TOKEN}" ]; then
-            echo "found=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "::warning::HOMEBREW_TAP_TOKEN is not set, so the tap still has the previous version. firestone.rb is with the release files."
-          fi
-
-      - name: Checkout code
-        if: steps.token.outputs.found
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Download the formula
-        if: steps.token.outputs.found
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-          path: dist
-
-      - name: Commit the formula
-        if: steps.token.outputs.found
-        env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: scripts/release.sh publish-formula "${GITHUB_REF_NAME}" dist/firestone.rb
