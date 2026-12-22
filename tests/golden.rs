@@ -169,7 +169,9 @@ fn check_set(row: &Map, dir: &Path, problems: &mut Vec<String>) -> Map {
         {
             problems.push(format!("{name} {variant}"));
         }
-        now.set(variant, actual);
+        // An update keeps that record of what v0.11.1 failed on
+        let failed_before = expected.get(&variant).is_some_and(|hash| hash.is_null());
+        now.set(variant, if failed_before { None } else { actual });
     }
     map! {"name" => name, "resources" => resources, "expected" => now}
 }

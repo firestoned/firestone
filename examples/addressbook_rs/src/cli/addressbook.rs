@@ -185,7 +185,7 @@ pub async fn handle_addressbook_post(
         country: args.country.clone(),
         is_valid: args.is_valid,
         people: args.people.clone(),
-        person: args.person.as_ref().and_then(|s| serde_json::from_str::<crate::models::Person>(s).ok()).map(|p| Box::new(p)),
+        person: args.person.as_deref().map(|s| serde_json::from_str(s).map_err(|e| format!("--person: {e}"))).transpose()?,
         state: args.state.clone(),
         street: args.street.clone(),
         };
@@ -320,7 +320,7 @@ pub async fn handle_addressbook_address_key_put(
         country: args.country.clone(),
         is_valid: args.is_valid,
         people: args.people.clone(),
-        person: args.person.as_ref().and_then(|s| serde_json::from_str::<crate::models::Person>(s).ok()).map(|p| Box::new(p)),
+        person: args.person.as_deref().map(|s| serde_json::from_str(s).map_err(|e| format!("--person: {e}"))).transpose()?,
         state: args.state.clone(),
         street: args.street.clone(),
         };
