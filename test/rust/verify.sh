@@ -15,7 +15,7 @@
 # generated axum server.
 #
 # Run it directly, or via `make verify-rust`. Without arguments it runs every part, or
-# name the ones to run: validations, server, shapes, examples. They do not depend on each
+# name the ones to run: validations, server, shapes, cli, examples. They do not depend on each
 # other, so CI runs them side by side.
 set -euo pipefail
 
@@ -257,6 +257,120 @@ TOML
     done
 }
 
+verify_cli() {
+    echo "==> generated rust CLI, with options given as JSON"
+    has_generator || return 0
+    # Every kind of field that the CLI takes as JSON, as the client crate types it: a map,
+    # a list of objects, a list of maps, and an object with properties of its own. The
+    # version has two numbers, which Cargo only takes as three.
+    cat > "${WORKDIR}/books.yaml" <<'YAML'
+kind: books
+apiVersion: v1
+metadata:
+  description: Books, with fields of every kind
+methods:
+  resource: [get, post]
+  instance: [get, put, delete]
+schema:
+  type: array
+  key:
+    name: book_id
+    schema:
+      type: string
+  items:
+    type: object
+    required: [title, chapters]
+    properties:
+      book_id:
+        expose: false
+        schema:
+          type: string
+      title:
+        type: string
+      pages:
+        type: integer
+      tags:
+        type: object
+        additionalProperties:
+          type: string
+      chapters:
+        type: array
+        items:
+          type: object
+          properties:
+            name:
+              type: string
+      editions:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+      publisher:
+        type: object
+        properties:
+          name:
+            type: string
+YAML
+    local crate="${WORKDIR}/books_cli"
+    rm -rf "${crate}" "${WORKDIR}/books_client"
+    mkdir -p "${crate}/src"
+    "${FIRESTONE}" generate --title Books --description Books --version 1.0 \
+        --resources "${WORKDIR}/books.yaml" openapi > "${WORKDIR}/books.json"
+    "${OPENAPI_GEN}" generate -i "${WORKDIR}/books.json" -g rust -o "${WORKDIR}/books_client" \
+        --skip-validate-spec --library reqwest \
+        -p packageName=books_client,prependFormOrBodyParameters=true,useSingleRequestParameter=false \
+        >/dev/null
+    "${FIRESTONE}" generate --title Books --description Books --version 1.0 \
+        --resources "${WORKDIR}/books.yaml" \
+        cli --language rust --pkg books_cli --client-pkg books_client --as-modules \
+        --output-dir "${crate}/src"
+    # Its Cargo.toml leaves where the client crate is to fill in
+    sed 's|^books_client = .*|books_client = { path = "../books_client" }|' \
+        "${crate}/src/Cargo.toml" > "${crate}/Cargo.toml"
+    rm "${crate}/src/Cargo.toml"
+    cat > "${crate}/src/main.rs" <<'RUST'
+use clap::Parser;
+
+mod books;
+
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    command: books::BooksCommands,
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Nothing listens there, so a request that is sent fails, after the options are read
+    let context = books::ApiContext {
+        base_url: Some("http://127.0.0.1:9".to_owned()),
+        api_key: None,
+    };
+    books::handle_books_command(&context, &Cli::parse().command).await
+}
+RUST
+    cargo build --manifest-path "${crate}/Cargo.toml"
+    local cli="${CARGO_TARGET_DIR}/debug/books_cli" out="${WORKDIR}/books_cli.out"
+    # Valid JSON for every field gets as far as sending the request
+    if "${cli}" create --title T --pages 3 --tags '{"a":"b"}' --chapters '[{"name":"one"}]' \
+        --editions '[{"year":1999}]' --publisher '{"name":"P"}' > "${out}" 2>&1; then
+        echo "the request was sent, with nothing to send it to" >&2
+        exit 1
+    fi
+    if grep -q -- '--' "${out}"; then
+        echo "valid JSON was refused:" >&2
+        cat "${out}" >&2
+        exit 1
+    fi
+    # JSON that is not valid is an error that names the option, not a value left out
+    if "${cli}" create --title T --chapters '[]' --tags '{not json' > "${out}" 2>&1 \
+        || ! grep -q -- '--tags: ' "${out}"; then
+        echo "--tags with JSON that is not valid did not fail as it should:" >&2
+        cat "${out}" >&2
+        exit 1
+    fi
+}
+
 verify_examples() {
     # The committed example crate carries hand written behaviour tests for the parts of
     # the engine's contract a rule's examples cannot express, so run those too.
@@ -276,11 +390,11 @@ verify_examples() {
 }
 
 if [ "$#" -eq 0 ]; then
-    set -- validations server shapes examples
+    set -- validations server shapes cli examples
 fi
 for part in "$@"; do
     case "${part}" in
-        validations | server | shapes | examples) "verify_${part}" ;;
+        validations | server | shapes | cli | examples) "verify_${part}" ;;
         *) echo "there is no part '${part}'" >&2; exit 2 ;;
     esac
 done

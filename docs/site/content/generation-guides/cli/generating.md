@@ -84,6 +84,8 @@ firestone generate \
 1.  You must have a Rust client crate generated (e.g., via `openapi-generator -g rust`).
 2.  Your `Cargo.toml` must depend on `clap`, `tokio`, `serde_json`, `log`, `env_logger`, and your generated client crate.
 
+An attribute that is an object, or a list of objects, is an option that takes JSON, such as `--tags '{"team": "backend"}'`. It is parsed into the type the client crate has for that field, and JSON that is not valid is an error that names the option. With `--as-modules`, the `Cargo.toml` that is written has the API version as Cargo needs it, with three numbers: `1.0` is `1.0.0`.
+
 ## Modular CLI (`--as-modules`)
 
 For larger APIs, use `--as-modules` to split the code:

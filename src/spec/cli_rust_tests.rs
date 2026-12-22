@@ -128,22 +128,61 @@ fn request_bodies() {
 }
 
 #[test]
-fn models_can_come_from_another_crate() {
+fn json_options_are_parsed_into_the_type_of_their_field() {
+    let item = yaml(BOOKS);
+    map_at(&item, "schema/items").set("required", vec!["tags"]);
+    let parse = |text: &str| {
+        format!("serde_json::from_str({text}).map_err(|e| format!(\"--tags: {{e}}\"))")
+    };
     for schema in [
-        "{type: object}",
+        // A map, a list of objects, a list of maps, and another resource
+        "{type: object, additionalProperties: {type: string}}",
+        "{type: array, items: {type: object, properties: {name: {type: string}}}}",
         "{type: array, items: {type: object}}",
         "{type: array, key: {name: x}, items: {type: object}}",
     ] {
-        let books = with_property("postal_code", schema);
-        assert!(
-            conversion(&books, "create", "postal_code")
-                .contains("<pkg_client::models::PostalCode>")
+        properties(&item).set("tags", yaml(schema));
+        assert_eq!(
+            conversion(&item, "create", "tags"),
+            format!("{}?", parse("&args.tags")),
+            "{schema}"
         );
-        books.set("model_pkg_overrides", yaml("{Postal_Code: other.client}"));
-        assert!(
-            conversion(&books, "create", "postal_code")
-                .contains("<other_client::models::PostalCode>")
+        assert_eq!(
+            conversion(&item, "update", "tags"),
+            format!("args.tags.as_deref().map(|s| {}).transpose()?", parse("s")),
+            "{schema}"
         );
+        let optional = with_property("tags", schema);
+        assert_eq!(
+            conversion(&optional, "create", "tags"),
+            format!("args.tags.as_deref().map(|s| {}).transpose()?", parse("s")),
+            "{schema}"
+        );
+    }
+    // A default makes the option no Option when creating
+    let defaulted = with_property("tags", "{type: object, default: x}");
+    assert_eq!(
+        conversion(&defaulted, "create", "tags"),
+        format!("Some({}?)", parse("&args.tags"))
+    );
+    // The option of a keyword is named without the r#
+    let keyword = with_property("type", "{type: object}");
+    assert!(conversion(&keyword, "create", "type").contains("\"--type: {e}\""));
+}
+
+#[test]
+fn crate_versions_have_three_numbers() {
+    for (version, expected) in [
+        ("1", "1.0.0"),
+        ("1.0", "1.0.0"),
+        ("v2.1", "2.1.0"),
+        ("1.2.3", "1.2.3"),
+        ("1.0.0-beta.1", "1.0.0-beta.1"),
+        ("1.0-beta", "1.0-beta"),
+        ("latest", "latest"),
+        ("1..2", "1..2"),
+    ] {
+        assert_eq!(crate_version(version), expected, "{version}");
     }
 }
 

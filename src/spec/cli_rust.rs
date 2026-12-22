@@ -28,6 +28,9 @@ const KEYWORDS: [&str; 24] = [
     "await",
 ];
 
+/// How many numbers a version of a crate has.
+const SEMVER_PARTS: usize = 3;
+
 fn snake_case(name: &str) -> String {
     let snake = name.replace(['-', ' '], "_");
     if KEYWORDS.contains(&snake.as_str()) {
@@ -58,12 +61,12 @@ pub fn attr(param: &Map, known: &Attrs<'_>) -> Result<Map> {
     let is_enum = schema.has("enum");
     let is_enum_array = is_array && items.has("enum");
 
+    let is_list = is_array && (is_enum_array || items.str("type").as_deref() != Some("object"));
+    // An object, or a list of them, is given as JSON: there is no option for its inside
+    let is_json = matches!(kind.as_deref(), Some("object" | "array")) && !is_list;
     let rust_type = match kind.as_deref() {
-        Some("array") if is_enum_array || items.str("type").as_deref() != Some("object") => {
-            "Vec<String>".to_owned()
-        }
-        // JSON, as there is no option for the inside of it
-        Some("object" | "array") => "String".to_owned(),
+        _ if is_list => "Vec<String>".to_owned(),
+        _ if is_json => "String".to_owned(),
         _ if is_enum => format!("{}Enum", pascal_case(&name)),
         Some("integer") => "i64".to_owned(),
         Some("number") => "f64".to_owned(),
@@ -78,6 +81,7 @@ pub fn attr(param: &Map, known: &Attrs<'_>) -> Result<Map> {
         "required" => known.is_required(param, &name),
         "is_enum" => is_enum,
         "is_enum_array" => is_enum_array,
+        "is_json" => is_json,
         "in" => param.get("in").unwrap_or_else(|| "body".into()),
         "name" => name,
     };
@@ -108,8 +112,6 @@ struct Body<'a> {
     op_name: &'a str,
     keys: &'a [String],
     client_pkg: &'a str,
-    /// The crates that have the models of other resources.
-    overrides: &'a Map,
 }
 
 impl Body<'_> {
@@ -166,13 +168,13 @@ impl Body<'_> {
         let field = format!("args.{}", text(attr, "rust_name")?);
         let required = attr.truthy("required");
         let schema = attr.map("schema").unwrap_or_default();
+        if attr.truthy("is_json") {
+            // As the template has it: a default makes the option no Option, except when
+            // updating, where it can be left out
+            let is_option = !required && (!attr.has("default") || self.op_name == "update");
+            return json_conversion(&field, attr, is_option, required);
+        }
         Ok(match text(attr, "type")?.as_str() {
-            "String" if is_model(&schema) => {
-                let model = format!("{}::models::{}", self.crate_of(name), pascal_case(name));
-                format!(
-                    "{field}.as_ref().and_then(|s| serde_json::from_str::<{model}>(s).ok()).map(|p| Box::new(p))"
-                )
-            }
             // The model has these as a nullable value of any type
             "String"
                 if schema.get("expose") == Some(Node::Bool(false))
@@ -195,31 +197,26 @@ impl Body<'_> {
             _ => format!("{field}.clone()"),
         })
     }
-
-    /// The crate with the model of another resource, whatever the case of its name.
-    fn crate_of(&self, name: &str) -> String {
-        let overrides = self.overrides.entries();
-        let found = overrides
-            .iter()
-            .rfind(|(key, _)| key.to_string().to_lowercase() == name.to_lowercase());
-        found.map_or_else(
-            || self.client_pkg.to_owned(),
-            |(_, package)| crate_name(&display(package)),
-        )
-    }
 }
 
-/// Whether the value is a model of its own: another resource, or an object that does not
-/// say what is in it.
-fn is_model(schema: &Map) -> bool {
-    let opaque =
-        |schema: &Map| schema.str("type").as_deref() == Some("object") && !schema.has("properties");
-    let items = schema
-        .map("items")
-        .filter(|_| schema.str("type").as_deref() == Some("array"));
-    schema.has("key")
-        || opaque(schema)
-        || items.is_some_and(|items| items.has("key") || opaque(&items))
+/// The expression parsing an option given as JSON into its field of the request body.
+///
+/// The type is left to the compiler, as only the client crate knows it: a model of its own
+/// in a `Box`, a map, or a list of either. JSON that is not valid is an error that names
+/// the option, not a value left out.
+fn json_conversion(field: &str, attr: &Map, is_option: bool, required: bool) -> Result<String> {
+    let option = text(attr, "rust_name")?
+        .trim_start_matches("r#")
+        .replace('_', "-");
+    let parse = |text: &str| {
+        format!("serde_json::from_str({text}).map_err(|e| format!(\"--{option}: {{e}}\"))")
+    };
+    Ok(match (is_option, required) {
+        (true, _) => format!("{field}.as_deref().map(|s| {}).transpose()?", parse("s")),
+        (false, true) => format!("{}?", parse(&format!("&{field}"))),
+        // An option with a default, for a field that may be left out
+        (false, false) => format!("Some({}?)", parse(&format!("&{field}"))),
+    })
 }
 
 /// The expression passing a path or query argument to the client crate.
@@ -321,7 +318,6 @@ fn describe(data: &Map, client_pkg: &str) -> Result<Map> {
     let mut keys = Vec::new();
     let operations = operations(&resource, &mut keys, Dialect::Rust)?;
     let names = key_names(&keys);
-    let overrides = resource.section("model_pkg_overrides");
 
     for operation in ["resource", "instance"]
         .into_iter()
@@ -333,7 +329,6 @@ fn describe(data: &Map, client_pkg: &str) -> Result<Map> {
             op_name: &op_name,
             keys: &names,
             client_pkg: &client_pkg,
-            overrides: &overrides,
         };
         let attrs = maps(operation.list("attrs"));
         for attr in &attrs {
@@ -425,8 +420,24 @@ pub fn cargo_toml(
     }
     templates::render(
         "Cargo.toml.jinja2",
-        &map! {"pkg" => pkg, "version" => project.version, "client_pkgs" => crates},
+        &map! {"pkg" => pkg, "version" => crate_version(project.version), "client_pkgs" => crates},
     )
+}
+
+/// The version of an API as Cargo takes it, which is three numbers: `1.0` is `1.0.0`.
+///
+/// Anything else is left as it is, for Cargo to say what is wrong with it.
+fn crate_version(version: &str) -> String {
+    let version = version.strip_prefix('v').unwrap_or(version);
+    let numbers: Vec<&str> = version.split('.').collect();
+    let plain = numbers
+        .iter()
+        .all(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));
+    if !plain || numbers.len() >= SEMVER_PARTS {
+        return version.to_owned();
+    }
+    let zeros = vec!["0"; SEMVER_PARTS - numbers.len()];
+    [numbers, zeros].concat().join(".")
 }
 
 #[cfg(test)]

@@ -139,7 +139,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [python, validations, server, shapes, examples]
+        part: [python, validations, server, shapes, cli, examples]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -166,7 +166,7 @@ jobs:
         run: make verify-python FIRESTONE="${PWD}/dist/firestone"
 
       - name: Install openapi-generator
-        if: matrix.part == 'server' || matrix.part == 'shapes'
+        if: matrix.part == 'server' || matrix.part == 'shapes' || matrix.part == 'cli'
         run: npm ci
 
       - name: Compile and test the generated rust

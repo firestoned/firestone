@@ -1,6 +1,6 @@
 [package]
 name = "addressbook_rs"
-version = "1.0"
+version = "1.0.0"
 edition = "2021"
 
 # The generated resource modules are placed in the output directory alongside
