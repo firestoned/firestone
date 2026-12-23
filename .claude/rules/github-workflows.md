@@ -22,9 +22,13 @@
 
 ## Releases
 
-1. Set `version` in `Cargo.toml`, run `cargo build`, and add it to
-   `docs/site/content/changelog.md`.
-2. Publish a GitHub release with the tag `v<version>`. `build.yaml` fails if they differ.
+1. Add the version to `docs/site/content/changelog.md`.
+2. Publish a GitHub release with the tag `v<version>`, such as `v1.2.3`. `build.yaml`
+   stamps it into `Cargo.toml` and `Cargo.lock` before building, with
+   `scripts/release.sh stamp-version`, so `firestone --version` and the SBOMs have it.
+   A tag that is not a version fails the release.
+3. Set `version` in `Cargo.toml` on main too, and run `cargo build`, so that what is
+   built from main says which release it follows.
 
 It then attaches a tarball for every platform, signatures, SBOMs, provenance and
 checksums. `firestoned/homebrew-tap` takes the new version and the checksums from the

@@ -98,9 +98,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that the tag is the version in Cargo.toml
+      - name: Stamp the version of the release
         if: github.event_name == 'release'
-        run: scripts/release.sh check-version "${GITHUB_REF_NAME}"
+        run: scripts/release.sh stamp-version "${GITHUB_REF_NAME}"
 
       - name: Install Rust
         run: rustup toolchain install && rustup target add "${TARGET}"
@@ -219,6 +219,10 @@ jobs:
 
       - name: Install Rust
         run: rustup toolchain install
+
+      - name: Stamp the version of the release
+        if: github.event_name == 'release'
+        run: scripts/release.sh stamp-version "${GITHUB_REF_NAME}"
 
       - name: Install cargo-cyclonedx
         uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
