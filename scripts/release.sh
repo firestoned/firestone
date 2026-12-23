@@ -5,8 +5,10 @@
 # Release packaging for build.yaml. Kept here, not inline in the workflow, so a release
 # can be put together and tested on any machine.
 #
-#   scripts/release.sh check-version <tag>
-#       Fail unless <tag> is the version in Cargo.toml, with or without a leading v.
+#   scripts/release.sh stamp-version <tag>
+#       Make <tag>, without a leading v, the version in Cargo.toml and Cargo.lock, which
+#       firestone --version and the SBOMs read. The release is the tag: Cargo.toml on main
+#       is only the version of what is built from it.
 #
 #   scripts/release.sh tarball <binary> <name> <dir>
 #       Pack <binary>, with the license, as <dir>/<name>.tar.gz.
@@ -29,12 +31,25 @@ sha256() {
     if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }
 
-check_version() {
-    local version
-    version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
-    [ "${1#v}" = "${version}" ] && return 0
-    echo "ERROR: the release is ${1}, but Cargo.toml has ${version}" >&2
-    exit 1
+stamp_version() {
+    local version="${1#v}"
+    # Three numbers, then what semver allows: 1.2.3, 1.2.3-rc.1, 1.2.3+build.5
+    if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+        echo "ERROR: the release ${1} is no version, such as v1.2.3" >&2
+        exit 1
+    fi
+    # Only the version of the package: the first version line, which is in [package]
+    awk -v v="${version}" '!done && /^version = "/ { $0 = "version = \"" v "\""; done = 1 } 1' \
+        Cargo.toml > Cargo.toml.tmp
+    # And its entry in the lockfile, so that --locked builds still agree with it
+    awk -v v="${version}" '
+        /^name = "firestone"$/ { ours = 1 }
+        ours && /^version = "/ { $0 = "version = \"" v "\""; ours = 0 }
+        1' Cargo.lock > Cargo.lock.tmp
+    cat Cargo.toml.tmp > Cargo.toml
+    cat Cargo.lock.tmp > Cargo.lock
+    rm Cargo.toml.tmp Cargo.lock.tmp
+    echo "firestone ${version}"
 }
 
 tarball() {
@@ -62,7 +77,7 @@ checksums() {
 command="$1"
 shift
 case "${command}/$#" in
-    check-version/1) check_version "$@" ;;
+    stamp-version/1) stamp_version "$@" ;;
     tarball/3) tarball "$@" ;;
     checksums/1) checksums "$@" ;;
     *) usage ;;
