@@ -19,7 +19,7 @@ include = ["src/**/*.rs", "templates/**/*", "schema/**/*", "README.md", "LICENSE
 # is owned instead when it comes to 500 lines or less.
 [dependencies]
 minijinja = { version = "3.1.0", default-features = false, features = ["adjacent_loop_items", "builtins", "loop_controls", "macros", "multi_template", "std_collections"] }
-saphyr-parser = "0.4.1"
+saphyr-parser = "0.5.0"
 
 [lints.rust]
 unsafe_code = "forbid"
